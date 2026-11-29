@@ -13,7 +13,7 @@ export const configuredCallEmailRetellKey = configuredRetellKey
 export const callEmailSender = () => process.env.CALL_NOTIFICATION_FROM_EMAIL?.trim()
   || process.env.APPOINTMENT_FROM_EMAIL?.trim() || process.env.REQUEST_NOTIFICATION_FROM_EMAIL?.trim()
   || 'Recepta <notifications@mail.recepta.ca>'
-export const configuredEmailApiKey = () => (isReceptaPreview() ? process.env.RESEND_STAGING_API_KEY : process.env.RESEND_API_KEY)?.trim()
+export const configuredEmailApiKey = (preview = isReceptaPreview()) => (preview ? process.env.RESEND_STAGING_API_KEY : process.env.RESEND_API_KEY)?.trim()
 export const emailApiKey = () => {
   const key = configuredEmailApiKey()
   if (!key) throw new Error(isReceptaPreview()
@@ -21,9 +21,9 @@ export const emailApiKey = () => {
     : 'Email is not configured. Set RESEND_API_KEY in Netlify Functions and redeploy.')
   return key
 }
-export const assertEmailRecipients = (recipients: string[]) => {
+export const assertEmailRecipients = (recipients: string[], preview = isReceptaPreview()) => {
   if (!recipients.length || recipients.some(email => !isEmailAddress(email))) throw new Error('Email recipient is missing or invalid.')
-  if (isReceptaPreview()) {
+  if (preview) {
     const allowed = (process.env.RECEPTA_STAGING_EMAIL_TARGETS ?? '').split(',').map(email => email.trim().toLowerCase()).filter(Boolean)
     if (recipients.some(email => !allowed.includes(email.toLowerCase()))) throw new Error('Staging email blocked: recipient is not in RECEPTA_STAGING_EMAIL_TARGETS.')
   }

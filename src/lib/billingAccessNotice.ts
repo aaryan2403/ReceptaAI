@@ -9,6 +9,12 @@ export type NoticeSubscription = {
 }
 
 export const billingAccessNotice = (subscription: NoticeSubscription | null, now = Date.now(), service?: CustomerService | null) => {
+  if (service?.reason === 'awaiting_payment') {
+    return { title: 'Awaiting Payment', message: 'Complete your first Stripe payment to start your AI receptionist.', action: 'Open Billing' }
+  }
+  if (subscription?.status === 'past_due' || service?.reason === 'payment_failed') {
+    return { title: 'Payment due', message: 'Your AI receptionist is paused. Pay the outstanding invoice using the secure link in your email, or open Billing to manage your payment method.', action: 'Open Billing' }
+  }
   if (service?.service_status === 'ongoing') return null
   if (service?.service_status === 'paused') {
     const message = service.retention_operation === 'deleted'

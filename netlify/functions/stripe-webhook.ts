@@ -1,3 +1,5 @@
+import { stripeObjectId } from '../lib/initialCheckout'
+import { startProProvisioning } from '../lib/provisionPro'
 import { configuredStripeKey } from '../lib/subscriptionConfiguration'
 
 import { createClient } from '@supabase/supabase-js'
@@ -35,8 +37,9 @@ export default async (request: Request) => {
     process.env.SUPABASE_SECRET_KEY
   const stripeSecretKey =
     configuredStripeKey(deployment.preview)
-  const webhookSecret =
-    process.env.STRIPE_WEBHOOK_SECRET
+  const webhookSecret = deployment.preview
+    ? process.env.STRIPE_STAGING_WEBHOOK_SECRET || process.env.STRIPE_WEBHOOK_SECRET
+    : process.env.STRIPE_WEBHOOK_SECRET
   const retellApiKey = deployment.key
 
   if (
@@ -78,15 +81,13 @@ export default async (request: Request) => {
     const rawBody =
       await request.text()
 
-    const event =
-      stripe.webhooks.constructEvent(
-        rawBody,
-        signature,
-        webhookSecret
-      )
+    let event: Stripe.Event
+    try { event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret) }
+    catch { return new Response('Invalid Stripe signature.', { status: 400 }) }
 
-    if (deployment.preview && event.livemode) {
-      return new Response('Live Stripe events are disabled in previews.', { status: 400 })
+    const expectsLiveEvents = /^(?:sk|rk)_live_/.test(stripeSecretKey)
+    if (Boolean(event.livemode) !== expectsLiveEvents) {
+      return new Response('Stripe event mode does not match this deployment.', { status: 400 })
     }
 
     const supabaseAdmin =
@@ -101,8 +102,8 @@ export default async (request: Request) => {
         }
       )
 
-    const finishBilling = async () => {
-      try { await deliverBillingNotices(supabaseAdmin, 1) }
+    const finishBilling = async (key?: string) => {
+      try { await deliverBillingNotices(supabaseAdmin, 1, deployment.preview, key) }
       catch (notificationError) { console.error('Billing notice delivery deferred:', notificationError) }
       return new Response(null, { status: 200 })
     }
@@ -172,6 +173,49 @@ export default async (request: Request) => {
               headers: { 'Content-Type': 'application/json' },
             }
           )
+        }
+
+        const attemptId = session.metadata?.recepta_onboarding_attempt
+        if (attemptId) {
+          const clientId = session.client_reference_id
+          const customerId = stripeObjectId(session.customer)
+          const subscriptionId = stripeObjectId(session.subscription)
+          const invoiceId = stripeObjectId(session.invoice)
+          if (!clientId || clientId !== session.metadata?.client_id || !customerId || !subscriptionId || !invoiceId) {
+            throw new Error('Paid onboarding Checkout has incomplete client metadata.')
+          }
+          const expected = await supabaseAdmin.from('recepta_initial_checkout').select('price_id,configuration')
+            .eq('client_id', clientId).eq('attempt_id', attemptId).maybeSingle()
+          if (expected.error) throw expected.error
+          if (!expected.data) return finishBilling()
+
+          const [remote, invoice, invoiceLines, checkoutLines] = await Promise.all([
+            stripe.subscriptions.retrieve(subscriptionId),
+            stripe.invoices.retrieve(invoiceId),
+            stripe.invoices.listLineItems(invoiceId, { limit: 100 }),
+            stripe.checkout.sessions.listLineItems(session.id, { limit: 2 }),
+          ])
+          if (remote.status !== 'active' || invoice.status !== 'paid') return finishBilling()
+          if (stripeObjectId(remote.customer) !== customerId || stripeObjectId(invoice.customer) !== customerId
+            || remote.collection_method !== 'charge_automatically' || getInvoiceSubscriptionId(invoice) !== subscriptionId
+            || invoice.currency !== 'cad' || invoice.amount_paid <= 0 || checkoutLines.data.length !== 1
+            || checkoutLines.data[0].price?.id !== expected.data.price_id || checkoutLines.data[0].quantity !== 1) {
+            throw new Error('Paid onboarding Checkout does not match the customer, recurring price or invoice.')
+          }
+          const period = getInvoicePeriod(invoiceLines.data, subscriptionId)
+          if (Date.parse(period.end) <= Date.now()) return finishBilling()
+          const activation = await supabaseAdmin.rpc('activate_recepta_initial_checkout', {
+            p_client: clientId, p_attempt: attemptId, p_session: session.id,
+            p_subscription: subscriptionId, p_customer: customerId, p_start: period.start, p_end: period.end,
+          })
+          if (activation.error) throw activation.error
+          const paid = activation.data?.[0]
+          if (!paid) return finishBilling()
+          const key = 'paid:' + invoiceId
+          await queueBillingNotice(supabaseAdmin, key, 'payment_success', paid,
+            await getBillingUsage(supabaseAdmin, paid), invoice.hosted_invoice_url, true, deployment.previewOrigin)
+          await startProProvisioning(request, clientId, true)
+          return finishBilling(key)
         }
 
         const clientId =
@@ -491,14 +535,24 @@ export default async (request: Request) => {
           const renewedSubscription = renewedRows?.[0]
           // An older or replaced subscription invoice grants nothing.
           if (!renewedSubscription) return new Response(null, { status: 200 })
+          // Checkout owns the first payment and its welcome email. A delayed
+          // invoice.paid for that same invoice must not replace the welcome.
+          if (renewedSubscription.onboarding_billing && invoice.billing_reason === 'subscription_create') return finishBilling()
           if (renewedSubscription) {
             await queueBillingNotice(supabaseAdmin, `paid:${invoice.id}`, 'payment_success',
-              renewedSubscription, await getBillingUsage(supabaseAdmin, renewedSubscription), invoice.hosted_invoice_url)
+              renewedSubscription, await getBillingUsage(supabaseAdmin, renewedSubscription), invoice.hosted_invoice_url, false, deployment.previewOrigin)
           }
 
           if (renewedSubscription?.client_id) {
             const access = await loadServiceAccess(supabaseAdmin, renewedSubscription.client_id)
             if (access.retention_operation) return finishBilling()
+            if (renewedSubscription.onboarding_billing) {
+              if (access.reason === 'provisioning') {
+                await resumePaidProvisioning(renewedSubscription.client_id)
+                await startProProvisioning(request, renewedSubscription.client_id, true)
+              }
+              return finishBilling(`paid:${invoice.id}`)
+            }
             if (access.provisioning_status || access.can_reserve || ['paused', 'suspended', 'pending', 'cancelled'].includes(access.mode) ||
               access.status === 'paused' || access.agent_status_override === 'paused') {
               if (access.reason === 'provisioning' && access.provisioning_status === 'complete') {
@@ -612,7 +666,7 @@ export default async (request: Request) => {
 
     if (
       event.type ===
-      'invoice.payment_failed'
+      'invoice.payment_failed' || event.type === 'invoice.payment_action_required'
     ) {
       const invoiceEvent = event.data.object as Stripe.Invoice
       const subscriptionId = getInvoiceSubscriptionId(invoiceEvent)
@@ -623,23 +677,30 @@ export default async (request: Request) => {
         const invoice = await stripe.invoices.retrieve(invoiceEvent.id)
         const remote = await stripe.subscriptions.retrieve(subscriptionId)
         const latestInvoiceId = typeof remote.latest_invoice === 'string' ? remote.latest_invoice : remote.latest_invoice?.id
-        if (invoice.status !== 'paid' && (!latestInvoiceId || latestInvoiceId === invoice.id) &&
-          ['past_due', 'unpaid', 'incomplete'].includes(remote.status)) {
+        if (invoice.status === 'open' && latestInvoiceId === invoice.id &&
+          ['active', 'past_due', 'unpaid', 'incomplete'].includes(remote.status)) {
           const due = stripeInvoiceDueAt(invoice)
+          const lines = await stripe.invoices.listLineItems(invoice.id, { limit: 100 })
+          const period = getInvoicePeriod(lines.data, subscriptionId)
           const { data: failedSubscription, error } = await supabaseAdmin.from('subscriptions')
-            .update({ status: 'past_due', ...(due ? { pro_invoice_due_at: due, pro_invoice_id: invoice.id } : {}) })
-            .eq('stripe_subscription_id', subscriptionId).select('*').maybeSingle()
+            .update({ status: 'past_due', failed_billing_period_start: period.start,
+              ...(due ? { pro_invoice_due_at: due, pro_invoice_id: invoice.id } : {}) })
+            .eq('stripe_subscription_id', subscriptionId).neq('status', 'cancelled')
+            .lt('current_period_start', period.start)
+            .or(`failed_billing_period_start.is.null,failed_billing_period_start.lte.${period.start}`)
+            .select('*').maybeSingle()
           if (error) throw error
           if (failedSubscription) {
             await queueBillingNotice(supabaseAdmin, `failed:${invoice.id}`, 'payment_failed', failedSubscription,
-              await getBillingUsage(supabaseAdmin, failedSubscription), invoice.hosted_invoice_url)
+              await getBillingUsage(supabaseAdmin, failedSubscription), invoice.hosted_invoice_url, false, deployment.previewOrigin)
+            return finishBilling(`failed:${invoice.id}`)
           }
         }
       }
     }
 
     // Email outages do not undo a verified payment. Notices stay in the outbox.
-    try { await deliverBillingNotices(supabaseAdmin, 1) }
+    try { await deliverBillingNotices(supabaseAdmin, 1, deployment.preview) }
     catch (notificationError) { console.error('Billing notice delivery deferred:', notificationError) }
 
     return new Response(
@@ -657,13 +718,10 @@ export default async (request: Request) => {
 
     return new Response(
       JSON.stringify({
-        error:
-          error instanceof Error
-            ? error.message
-            : 'Webhook processing failed.',
+        error: 'Webhook processing failed.',
       }),
       {
-        status: 400,
+        status: 500,
         headers: { 'Content-Type': 'application/json' },
       }
     )

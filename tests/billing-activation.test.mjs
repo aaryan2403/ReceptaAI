@@ -8,7 +8,7 @@ import { build } from 'esbuild'
 // These tests never charge a card, buy a number, send mail or change live data.
 const client = '00000000-0000-0000-0000-000000000001'
 const newClient = '00000000-0000-0000-0000-000000000002'
-let db, checkoutBody, event, stripeCalls
+let db, checkoutBody, event, stripeCalls, checkoutSessions, nextSessionId
 const period = { start: Math.floor(Date.now() / 1000) - 3600, end: Math.floor(Date.now() / 1000) + 29 * 86400 }
 const quote = name => '"' + name.replaceAll('"', '""') + '"'
 const query = table => {
@@ -51,7 +51,7 @@ const query = table => {
 }
 globalThis.__paymentDb = {
   auth: {
-    getUser: async token => ({ data: { user: { id: token === 'admin' ? 'admin' : client, email: token === 'admin' ? 'admin@example.test' : 'owner@example.test' } }, error: null }),
+    getUser: async token => ({ data: { user: { id: token === 'admin' ? 'admin' : token === 'new-client' ? newClient : client, email: token === 'admin' ? 'admin@example.test' : 'owner@example.test' } }, error: null }),
     admin: {
       createUser: async () => ({ data: { user: { id: newClient } }, error: null }),
       getUserById: async () => ({ data: { user: { email: 'owner@example.test', user_metadata: {} } }, error: null }),
@@ -67,6 +67,14 @@ globalThis.__paymentDb = {
         return { data:true,error:null }
       }
       if (name === 'configure_recepta_subscription') return { data: (await db.query('select * from configure_recepta_subscription($1,$2)', [args.p_client_id, args.p_configuration])).rows, error: null }
+      if (name === 'recepta_reserve_initial_checkout') return { data: (await db.query(
+        'select * from recepta_reserve_initial_checkout($1,$2,$3,$4,$5)',
+        [args.p_client, args.p_previous, args.p_price, args.p_origin, args.p_revision])).rows, error: null }
+      if (name === 'activate_recepta_initial_checkout') return { data: (await db.query(
+        'select * from activate_recepta_initial_checkout($1,$2,$3,$4,$5,$6,$7)',
+        [args.p_client, args.p_attempt, args.p_session, args.p_subscription, args.p_customer, args.p_start, args.p_end])).rows, error: null }
+      if (name === 'claim_recepta_billing_notice') return { data: (await db.query(
+        'select * from claim_recepta_billing_notice($1)', [args.p_key])).rows, error: null }
       if (name === 'activate_recepta_checkout') return { data: (await db.query('select * from activate_recepta_checkout($1,$2,$3,$4,$5,$6,$7)', [args.p_client_id, args.p_stripe_subscription_id, args.p_customer_id, args.p_period_start, args.p_period_end, args.p_configuration, args.p_replaces_subscription_id])).rows, error: null }
       if (name === 'recepta_service_access') return { data: (await db.query('select recepta_service_access($1) access', [args.p_client])).rows[0].access, error: null }
       const provisioning = {
@@ -86,14 +94,42 @@ globalThis.__paymentDb = {
 }
 globalThis.__paymentStripe = class {
   customers = { create: async () => { stripeCalls.push('customer-create'); return { id: 'cus_new' } }, del: async () => {} }
-  checkout = { sessions: { create: async body => { checkoutBody = body; return { url: 'https://checkout.stripe.test/synthetic' } } } }
+  prices = { retrieve: async id => ({
+    id, active: true, livemode: false, currency: 'cad', unit_amount: id === 'price_pro_existing' ? 29900 : 19900,
+    recurring: { interval: 'month', interval_count: 1, usage_type: 'licensed' },
+  }) }
+  checkout = { sessions: {
+    list: async function* () { yield* checkoutSessions.values() },
+    retrieve: async id => [...checkoutSessions.values()].find(session => session.id === id),
+    expire: async id => {
+      const session = await this.checkout.sessions.retrieve(id)
+      session.status = 'expired'
+      return session
+    },
+    create: async (body, opts) => {
+      checkoutBody = body
+      if (!opts?.idempotencyKey) return { url: 'https://checkout.stripe.test/synthetic' }
+      if (!checkoutSessions.has(opts.idempotencyKey)) {
+        const id = 'cs_' + ++nextSessionId
+        checkoutSessions.set(opts.idempotencyKey, { ...body, id, status: 'open', url: 'https://checkout.stripe.test/' + id })
+        stripeCalls.push('checkout-create')
+      }
+      return checkoutSessions.get(opts.idempotencyKey)
+    },
+    listLineItems: async id => {
+      const session = await this.checkout.sessions.retrieve(id)
+      return { data: [{ price: { id: session.line_items[0].price }, quantity: 1 }] }
+    },
+  } }
   webhooks = { constructEvent: () => event }
   subscriptions = {
-    retrieve: async id => ({ id, status: 'active' }),
+    retrieve: async id => ({ id, status: 'active', customer: 'cus_new', collection_method: 'charge_automatically' }),
     cancel: async () => { stripeCalls.push('subscription-cancel') },
   }
   invoices = {
-    retrieve: async id => ({ id, status: 'paid', hosted_invoice_url: 'https://invoice.stripe.test/synthetic' }),
+    retrieve: async id => ({ id, status: 'paid', customer: 'cus_new', currency: 'cad', amount_paid: 29900,
+      parent: { subscription_details: { subscription: 'sub_after_payment' } },
+      hosted_invoice_url: 'https://invoice.stripe.test/synthetic' }),
     listLineItems: async () => ({ data: [{ period, parent: { type: 'subscription_item_details', subscription_item_details: { subscription: 'sub_after_payment', proration: false } } }] }),
   }
 }
@@ -131,12 +167,15 @@ process.env.STRIPE_SECRET_KEY = 'sk_test_synthetic'
 process.env.RETELL_API_KEY = 'synthetic-only'
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_synthetic'
 process.env.RECEPTA_APP_URL = 'https://recepta.test'
+process.env.STRIPE_STANDARD_PRICE_ID = 'price_standard_existing'
+process.env.STRIPE_PRO_PRICE_ID = 'price_pro_existing'
 delete process.env.RESEND_API_KEY
 const create = await compile('netlify/functions/create-client.ts')
 const edit = await compile('netlify/functions/update-clients.ts')
 const worker = await compile('netlify/functions/provision-pro-background.ts')
 const checkout = await compile('netlify/functions/create-checkout-session.ts')
 const webhook = await compile('netlify/functions/stripe-webhook.ts')
+const resendPayment = await compile('netlify/functions/resend-payment-link.ts')
 const phones = await compile('netlify/functions/admin-purchase-phone-numbers.ts')
 const legacy = await compile('netlify/functions/update-client-plan.ts')
 const assignAgent = await compile('netlify/functions/update-client-agent.ts')
@@ -146,7 +185,7 @@ const editBody = { clientId: client, companyName: 'Synthetic company', email: 'o
 const sub = async id => (await db.query('select * from subscriptions where client_id=$1', [id ?? client])).rows[0]
 const configure = async value => (await db.query('select * from configure_recepta_subscription($1,$2)', [client, value])).rows[0]
 const fixture = async (paid = true) => {
-  stripeCalls = []; checkoutBody = null; globalThis.__paymentRetell = []
+  stripeCalls = []; checkoutBody = null; checkoutSessions = new Map(); nextSessionId = 0; globalThis.__paymentRetell = []
   await db.exec('truncate recepta_demo_links, service_jobs, booking_settings, billing_notifications, call_minute_reservations, calls, agent_phone_numbers, agents, subscriptions, clients cascade')
   await db.query("insert into clients(id,company_name,contact_email,status,role) values($1,'Synthetic company','owner@example.test','live','client')", [client])
   await db.query(`insert into subscriptions(client_id,plan_name,monthly_price,monthly_minutes,ai_model_id,pii_redaction_enabled,safety_guardrails_enabled,extra_phone_numbers,status,stripe_subscription_id,stripe_customer_id,current_period_start,current_period_end)
@@ -159,7 +198,7 @@ test.before(async () => {
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
     alter default privileges in schema public grant all on tables to anon,authenticated,service_role;
     alter default privileges in schema public grant execute on functions to anon,authenticated,service_role;
-    create table clients(id uuid primary key,company_name text,contact_email text,status text,role text,deletion_pending boolean not null default false);
+    create table clients(id uuid primary key,company_name text,contact_email text,status text,role text,created_at timestamptz not null default now(),deletion_pending boolean not null default false);
     create table subscriptions(id uuid primary key default gen_random_uuid(),client_id uuid unique references clients,
       plan_name text,monthly_price numeric,monthly_minutes integer default 300,ai_model_id text,
       pii_redaction_enabled boolean default false,safety_guardrails_enabled boolean default false,extra_phone_numbers integer default 0,
@@ -185,8 +224,9 @@ test.before(async () => {
     'supabase/migrations/20261119204250_admin_client_status.sql',
     'supabase/migrations/20261120072445_automatic_pro_onboarding.sql',
     'supabase/migrations/20261014205655_shareable_demo_links.sql']) await db.exec(await readFile(path,'utf8'))
-  await db.exec('alter table billing_notifications add column delivery_status text')
+  await db.exec('alter table billing_notifications add column delivery_status text, add column mail_payload jsonb, add column first_send_at timestamptz, add column provider_message_id text')
   await db.exec(await readFile('supabase/migrations/20261120080302_pro_service_lifecycle.sql','utf8'))
+  await db.exec(await readFile('supabase/migrations/20261129010000_automated_client_billing.sql','utf8'))
 })
 test.after(async () => { await db.close() })
 
@@ -197,10 +237,27 @@ test('new clients are pending, without a paid period or phone purchases, even wh
   const created = await sub(newClient)
   assert.equal(created.status, 'pending'); assert.equal(created.current_period_start, null); assert.equal(created.current_period_end, null)
   assert.equal(created.pending_configuration.extra_phone_numbers, 1)
-  assert.equal(Number(created.pending_configuration.monthly_price), 254.1)
+  assert.equal(Number(created.pending_configuration.monthly_price), 199)
   assert.equal((await db.query('select status from agents where client_id=$1',[newClient])).rows[0].status, 'setup')
   assert.equal(globalThis.__paymentRetell.some(call => call.kind === 'purchase' || call.active === true), false)
   assert.equal((await response.json()).paymentRequired, true)
+  assert.equal(checkoutBody.line_items[0].price, 'price_standard_existing')
+  const access = (await db.query('select recepta_service_access($1) access', [newClient])).rows[0].access
+  assert.equal(access.service_status, 'paused')
+  assert.equal(access.reason, 'awaiting_payment')
+  const first = [...checkoutSessions.values()][0]
+  const customerCheckout = () => checkout(new Request('https://recepta.test', {
+    method: 'POST', headers: { Authorization: 'Bearer new-client' }, body: '{}',
+  }))
+  const reuse = await Promise.all([customerCheckout(), resendPayment(request({ clientId: newClient }))])
+  assert.equal((await reuse[0].json()).url, first.url)
+  assert.equal(reuse[1].status, 200)
+  assert.equal(checkoutSessions.size, 1)
+  first.status = 'expired'
+  const replacements = await Promise.all([customerCheckout(), resendPayment(request({ clientId: newClient }))])
+  assert.ok(replacements.every(result => result.ok))
+  assert.equal(checkoutSessions.size, 2)
+  assert.notEqual((await replacements[0].json()).url, first.url)
 })
 
 test('admin upgrades are quotes: paid allowance, period, subscription and live AI settings stay unchanged', async () => {
@@ -396,11 +453,17 @@ test('Stripe checkout honors an explicit agent pause and an independently select
   assert.equal(globalThis.__paymentRetell.some(call => call.appointmentScheduling), false)
 })
 
-test('Pro Add Client queues verified provisioning with no Stripe payment; retry recovers a provisioned line', async () => {
+test('Pro onboarding stays paused until paid Checkout; a provisioning retry recovers its line', async () => {
   await fixture(false)
   const originalFetch = globalThis.fetch
   const start = []
+  const emails = []
+  process.env.RESEND_API_KEY = 'synthetic-only'
   globalThis.fetch = async (url, options) => {
+    if (String(url).includes('api.resend.com')) {
+      emails.push(JSON.parse(options.body))
+      return Response.json({ id: 'email-' + emails.length })
+    }
     if (String(url).includes('provision-pro-background')) {
       start.push(JSON.parse(options.body))
       return new Response(null, { status: 202 })
@@ -418,14 +481,34 @@ test('Pro Add Client queues verified provisioning with no Stripe payment; retry 
           .map(day => ({ day, open: true, start: '09:00', end: '17:00' })) },
     }))
     assert.equal(response.status, 200, await response.clone().text())
-    assert.equal((await response.json()).aiConfigurationStatus, 'queued')
-    assert.deepEqual(start, [{ clientId: newClient }])
-    assert.deepEqual(stripeCalls, [])
+    assert.equal((await response.json()).paymentLinkStatus, 'sent')
+    assert.deepEqual(start, [])
+    assert.deepEqual(stripeCalls, ['customer-create', 'checkout-create'])
+    assert.equal(checkoutBody.line_items[0].price, 'price_pro_existing')
+    assert.match(emails[0].text, /C\$299 per month/)
     const access = async () => (await db.query('select recepta_service_access($1) access', [newClient])).rows[0].access
-    assert.equal((await access()).reason, 'provisioning')
+    assert.equal((await access()).reason, 'awaiting_payment')
     const reserve = id => db.query('select * from reserve_recepta_agent_call($1,$2,$3)', [newClient, id, 'agent_pro_onboarding'])
     assert.equal((await reserve('before-pro-setup')).rows.length, 0)
     assert.equal((await worker(request({ clientId: newClient }, false))).status, 403)
+    const session = [...checkoutSessions.values()][0]
+    session.status = 'complete'
+    session.subscription = 'sub_after_payment'
+    session.invoice = 'in_first'
+    session.payment_status = 'unpaid'
+    event = { type: 'checkout.session.completed', data: { object: session } }
+    assert.equal((await webhook(request({}))).status, 200)
+    assert.equal((await access()).service_status, 'paused')
+    assert.equal((await resendPayment(request({ clientId: newClient }))).status, 409)
+    session.payment_status = 'paid'
+    event.type = 'checkout.session.async_payment_succeeded'
+    assert.equal((await webhook(request({}))).status, 200)
+    assert.equal((await webhook(request({}))).status, 200)
+    assert.ok(start.length >= 1)
+    assert.ok(start.every(message => message.clientId === newClient))
+    assert.equal(emails.length, 2)
+    assert.match(emails[1].subject, /Welcome to Recepta/)
+    assert.equal((await db.query('select count(*) n from service_jobs')).rows[0].n, 1)
     globalThis.__paymentProvisionError = 'Synthetic Retell publish timeout'
     assert.equal((await worker(request({ clientId: newClient }))).status, 204)
     assert.equal((await access()).reason, 'provisioning')
@@ -435,13 +518,12 @@ test('Pro Add Client queues verified provisioning with no Stripe payment; retry 
     assert.equal((await worker(request({ clientId: newClient }))).status, 204)
     const live = await access()
     assert.equal(live.reason, 'ready')
-    assert.equal(live.source, 'automatic_pro')
+    assert.equal(live.source, 'stripe')
     assert.equal(live.service_status, 'ongoing')
-    assert.equal(Date.parse(live.payment_grace_ends_at)-Date.parse(live.period_start), 30*86400*1000)
     assert.equal(live.agent_status, 'live')
-    assert.equal(live.billing_status, 'pending')
-    assert.equal((await sub(newClient)).stripe_subscription_id, null)
-    assert.equal((await sub(newClient)).stripe_customer_id, null)
+    assert.equal(live.billing_status, 'active')
+    assert.equal((await sub(newClient)).stripe_subscription_id, 'sub_after_payment')
+    assert.equal((await sub(newClient)).stripe_customer_id, 'cus_new')
     assert.equal(globalThis.__paymentRetell.some(call => call.kind === 'purchase'), false)
     assert.equal(live.phone_number, '+14165550998')
     assert.equal((await db.query('select enabled from booking_settings where client_id=$1', [newClient])).rows[0].enabled, true)
@@ -450,7 +532,7 @@ test('Pro Add Client queues verified provisioning with no Stripe payment; retry 
     assert.equal((await reserve('exhausted-pro-setup')).rows.length, 0)
     assert.equal((await db.query("select recepta_authorize_appointment_tool($1,$2,$3,'recepta_check_availability') as result",
       [newClient, 'agent_pro_onboarding', 'approved-pro-setup'])).rows[0].result.allowed, true)
-    assert.equal((await db.query('select recepta_grant_call_plan($1,$2) plan', [newClient, 'approved-pro-setup'])).rows[0].plan, 'Recepta Pro')
+    assert.equal((await db.query('select recepta_grant_call_plan($1,$2) plan', [newClient, 'approved-pro-setup'])).rows[0].plan, null)
     assert.equal((await worker(request({ clientId: newClient }))).status, 204)
     const published = globalThis.__paymentRetell.filter(call => call.kind === 'schedule')
     assert.equal(published.length, 1)
@@ -458,6 +540,7 @@ test('Pro Add Client queues verified provisioning with no Stripe payment; retry 
     assert.equal(published[0].appointmentScheduling, true)
   } finally {
     globalThis.fetch = originalFetch
+    delete process.env.RESEND_API_KEY
     delete globalThis.__paymentRecoveredPhone
     delete globalThis.__paymentProvisionError
   }
@@ -582,12 +665,15 @@ test('initial nonpayment expires the entitlement and deletion requires a confirm
   assert.equal((await db.query('select result from recepta_pro_lifecycle_audit where client_id=$1',[client])).rows[0].result.status,'deleted')
 })
 
-test('renewal grace uses the Stripe invoice due date and payment fences a queued deletion', async () => {
+test('failed renewal pauses calls but keeps the Stripe-based retention deadline and recovery fence', async () => {
   await fixture()
   await selectPro()
   await db.query("update subscriptions set status='past_due',pro_invoice_id='in_due',pro_invoice_due_at=now()-interval '8 days' where client_id=$1",[client])
   const grace = await proAccess()
-  assert.equal(grace.service_status,'ongoing')
+  assert.equal(grace.service_status,'paused')
+  assert.equal(grace.reason,'payment_failed')
+  assert.equal(grace.can_reserve,false)
+  assert.equal(grace.appointments,false)
   assert.equal(grace.billing_status,'past_due')
   assert.equal(Date.parse(grace.payment_grace_ends_at)-Date.parse(grace.retention_started_at),30*86400*1000)
   await db.query("update subscriptions set pro_invoice_due_at=now()-interval '32 days' where client_id=$1",[client])
@@ -603,6 +689,42 @@ test('renewal grace uses the Stripe invoice due date and payment fences a queued
   assert.equal(restored.payment_grace_ends_at,null)
   assert.equal(restored.agent_id,'agent_test')
 })
+
+for (const plan of ['Recepta Standard', 'Recepta Pro']) {
+  test(`${plan} paid renewal continues admission, recovers once, and preserves a manual pause`, async () => {
+    await fixture()
+    const boundary = new Date(Date.now() - 5 * 60 * 1000)
+    const start = new Date(boundary.getTime() - 30 * 86400 * 1000)
+    const end = new Date(boundary.getTime() + 30 * 86400 * 1000)
+    const later = new Date(end.getTime() + 30 * 86400 * 1000)
+    await db.query(`update subscriptions set plan_name=$2,onboarding_billing=true,current_period_start=$3,
+      current_period_end=$4 where client_id=$1`, [client, plan, start, boundary])
+    await db.query(`insert into calls(client_id,retell_call_id,duration_seconds,call_status,started_at)
+      values($1,'previous-month-usage',600,'ended',$2)`, [client, start])
+    assert.equal((await proAccess()).service_status, 'ongoing')
+    assert.equal((await proAccess()).remaining_seconds, 3000)
+    await db.query(`update subscriptions set status='past_due',failed_billing_period_start=$2,
+      pro_invoice_id='in_failed',pro_invoice_due_at=$2 where client_id=$1`, [client, boundary])
+    assert.equal((await proAccess()).service_status, 'paused')
+    assert.equal((await proAccess()).appointments, false)
+    const renew = (from, to) => db.query("select * from renew_recepta_subscription('sub_original',$1,$2)", [from, to])
+    assert.equal((await renew(start, boundary)).rows.length, 0)
+    const paid = (await renew(boundary, end)).rows[0]
+    assert.equal(Number(paid.rollover_seconds), 3000)
+    assert.equal(paid.failed_billing_period_start, null)
+    assert.equal((await proAccess()).service_status, 'ongoing')
+    assert.equal(Number((await renew(boundary, end)).rows[0].rollover_seconds), 3000)
+
+    if (plan === 'Recepta Pro') await adminPro('paused', 0)
+    else await db.query(`select recepta_manage_client_service($1,$2,'pause','paused',null,null,null,null,null,0,null)`,
+      [client, '00000000-0000-0000-0000-000000000010'])
+    await db.query("update subscriptions set status='past_due',failed_billing_period_start=$2 where client_id=$1", [client, end])
+    assert.equal((await renew(boundary, end)).rows.length, 0)
+    assert.equal((await renew(end, later)).rows[0].status, 'active')
+    assert.equal((await proAccess()).service_status, 'paused')
+    assert.equal((await proAccess()).reason, plan === 'Recepta Pro' ? 'admin_paused' : 'paused')
+  })
+}
 
 test('cancelled customers keep their agent through retention and can restore a replacement after deletion', async () => {
   await fixture()

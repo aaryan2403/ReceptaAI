@@ -1,16 +1,9 @@
 import { normalizeHours, normalizeTimeZone } from '../lib/storeSchedule'
-import { configuredStripeKey } from '../lib/subscriptionConfiguration'
 import { serviceDeployment } from '../lib/serviceAccess'
-import { startProProvisioning } from '../lib/provisionPro'
 import { json } from '../lib/requestAuth'
 import { createClient } from '@supabase/supabase-js'
-import Stripe from 'stripe'
-import {
-  assertRetellAgentAvailable,
-  syncRetellSchedule,
-  syncRetellSubscription,
-} from '../lib/retell'
-import { loadClientScheduleContext } from '../lib/employeeSchedule'
+import { assertRetellAgentAvailable } from '../lib/retell'
+import { emailInitialCheckout, initialPrice, initialStripe, planMonthlyCad } from '../lib/initialCheckout'
 import {
   isMissingAgentPhoneNumbersTable,
   MAX_TOTAL_PHONE_NUMBERS,
@@ -18,7 +11,6 @@ import {
   normalizePhonePurchase,
 } from '../lib/phoneNumbers'
 import {
-  calculateMonthlyPriceCad,
   MAX_MONTHLY_MINUTES,
 } from '../lib/pricing'
 
@@ -69,7 +61,6 @@ export default async (request: Request) => {
       process.env.SUPABASE_SECRET_KEY
     const deployment = serviceDeployment(request)
     if (!deployment.isolated) return json(503, { error: 'This preview must use Recepta Staging.' })
-    const stripeSecretKey = configuredStripeKey(deployment.preview)
     const retellApiKey = deployment.key
 
     if (
@@ -263,7 +254,7 @@ export default async (request: Request) => {
       await supabaseAdmin
         .from('ai_models')
         .select(
-          'id, customer_price_per_minute_cad'
+          'id'
         )
         .eq('id', aiModelId)
         .eq('is_active', true)
@@ -355,89 +346,36 @@ export default async (request: Request) => {
     }
 
 
-    const automaticallyProvision = planName === 'Recepta Pro'
-    if (!automaticallyProvision && !stripeSecretKey) {
-      return json(503, { error: 'Stripe billing is unavailable.' })
+    if (!normalizedRetellId || requestedPhoneNumberTotal === 0) {
+      return json(400, { error: 'Choose a Retell agent and connect or request a phone number before sending a payment link.' })
     }
-    if (automaticallyProvision && (!normalizedRetellId || requestedPhoneNumberTotal === 0)) {
-      return json(400, { error: 'Choose a Retell agent and connect or request a phone number to create a Pro client.' })
-    }
+    if (!retellApiKey) return json(503, { error: 'Retell is unavailable for this deployment.' })
 
     let businessHours = 'Not configured'
-    if (automaticallyProvision && storeHours?.mode) {
+    if (storeHours?.mode) {
       try {
         if (!['24/7', 'custom'].includes(storeHours.mode)) throw new Error('Choose valid store availability.')
         businessHours = JSON.stringify({
           mode: storeHours.mode, timeZone: normalizeTimeZone(storeHours.timeZone),
           hours: normalizeHours(storeHours.hours),
-          answeringMode: storeHours.answeringMode === 'business_hours' ? 'business_hours' : '24/7',
+          answeringMode: '24/7',
         })
       } catch (error) {
         return json(400, { error: error instanceof Error ? error.message : 'Check the business hours.' })
       }
     }
 
-    if (
-      !automaticallyProvision && phonePurchase.purchaseCount > 0 &&
-      (!normalizedRetellId || !retellApiKey)
-    ) {
-      return new Response(
-        JSON.stringify({
-          error:
-            'Assign a valid Retell Agent ID and configure RETELL_API_KEY before purchasing phone numbers.',
-        }),
-        {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      )
+    try {
+      await assertRetellAgentAvailable({ apiKey: retellApiKey, agentId: normalizedRetellId })
+      const assigned = await supabaseAdmin.from('agents').select('client_id').eq('retell_agent_id', normalizedRetellId).limit(1)
+      if (assigned.error) throw assigned.error
+      if (assigned.data.length) return json(409, { error: 'This Retell agent is already assigned to a client.' })
+    } catch (error) {
+      return json(400, { error: error instanceof Error ? error.message : 'Could not verify the Retell agent.' })
     }
 
-    if (
-      !automaticallyProvision && normalizedRetellId &&
-      !retellApiKey
-    ) {
-      return new Response(
-        JSON.stringify({
-          error: 'RETELL_API_KEY is missing.',
-        }),
-        {
-          status: 500,
-          headers: {
-            'Content-Type':
-              'application/json',
-          },
-        }
-      )
-    }
-
-    if (
-      !automaticallyProvision && normalizedRetellId &&
-      retellApiKey
-    ) {
-      try {
-        await assertRetellAgentAvailable({
-          apiKey: retellApiKey,
-          agentId: normalizedRetellId,
-        })
-      } catch (error) {
-        return new Response(
-          JSON.stringify({
-            error:
-              error instanceof Error
-                ? error.message
-                : 'Could not verify the Retell agent.',
-          }),
-          {
-            status: 400,
-            headers: {
-              'Content-Type':
-                'application/json',
-            },
-          }
-        )
-      }
-    }
+    const stripe = initialStripe(deployment.preview)
+    await initialPrice(stripe, planName, deployment.preview)
 
     const normalizedEmail =
       String(email)
@@ -485,8 +423,6 @@ export default async (request: Request) => {
       )
     }
 
-    const stripe = !automaticallyProvision && stripeSecretKey ? new Stripe(stripeSecretKey) : null
-
     let stripeCustomerId:
       | string
       | null = null
@@ -512,7 +448,7 @@ export default async (request: Request) => {
         .delete()
         .eq('id', newUser.id)
 
-      if (stripe && stripeCustomerId) {
+      if (stripeCustomerId) {
         try {
           await stripe.customers.del(
             stripeCustomerId
@@ -527,19 +463,17 @@ export default async (request: Request) => {
         .deleteUser(newUser.id)
     }
 
-    if (stripe) {
-      try {
-        const customer = await stripe.customers.create({
-          email: normalizedEmail, name: normalizedCompany,
-          metadata: { recepta_client_id: newUser.id, recepta_plan: planName },
-        })
-        stripeCustomerId = customer.id
-      } catch (error) {
-        await rollback()
-        throw new Error(error instanceof Error
-          ? `Stripe customer creation failed: ${error.message}`
-          : 'Stripe customer creation failed.')
-      }
+    try {
+      const customer = await stripe.customers.create({
+        email: normalizedEmail, name: normalizedCompany,
+        metadata: { recepta_client_id: newUser.id, recepta_plan: planName },
+      }, { idempotencyKey: 'recepta-client-customer-' + newUser.id })
+      stripeCustomerId = customer.id
+    } catch (error) {
+      await rollback()
+      throw new Error(error instanceof Error
+        ? `Stripe customer creation failed: ${error.message}`
+        : 'Stripe customer creation failed.')
     }
 
     const {
@@ -590,34 +524,7 @@ export default async (request: Request) => {
       piiRedactionEnabled === true
     const guardrailsEnabled =
       safetyGuardrailsEnabled === true
-    const modelMinutePrice = Number(
-      model.customer_price_per_minute_cad
-    )
-
-    if (
-      !Number.isFinite(modelMinutePrice) ||
-      modelMinutePrice < 0
-    ) {
-      await rollback()
-      throw new Error(
-        'The selected AI model has invalid pricing.'
-      )
-    }
-
-    const monthlyPrice =
-      calculateMonthlyPriceCad({
-        planName,
-        monthlyMinutes: minutes,
-        modelPricePerMinuteCad:
-          modelMinutePrice,
-        piiRedactionEnabled: piiEnabled,
-        safetyGuardrailsEnabled:
-          guardrailsEnabled,
-        extraPhoneNumbers: Math.max(
-          0,
-          requestedPhoneNumberTotal - 1
-        ),
-      })
+    const monthlyPrice = planMonthlyCad(planName)
 
     const {
       error:
@@ -644,6 +551,8 @@ export default async (request: Request) => {
             requestedPhoneNumberTotal - 1
           ),
           status: 'pending',
+          onboarding_billing: true,
+          onboarding_phone_count: phonePurchase.purchaseCount > 0 ? requestedPhoneNumberTotal : 0,
           current_period_start: null,
           current_period_end: null,
           next_billing_date: null,
@@ -702,63 +611,14 @@ export default async (request: Request) => {
       }
     }
 
-    if (
-      !automaticallyProvision && normalizedRetellId &&
-      retellApiKey
-    ) {
-      try {
-        await syncRetellSubscription({
-          apiKey: retellApiKey,
-          agentId: normalizedRetellId,
-          phoneNumber:
-            allPhoneNumbers[0] ?? null,
-          phoneNumbers: allPhoneNumbers,
-          active: false,
-          demoMode: demoMode === true,
-          piiRedactionEnabled: piiEnabled,
-          safetyGuardrailsEnabled:
-            guardrailsEnabled,
-          aiModelId,
-        })
-
-        const scheduleContext = await loadClientScheduleContext({
-          supabase: supabaseAdmin,
-          clientId: newUser.id,
-          businessHours: 'Not configured',
-        })
-
-        await syncRetellSchedule({
-          apiKey: retellApiKey,
-          agentId: normalizedRetellId,
-          ...scheduleContext,
-          appointmentScheduling: planName === 'Recepta Pro',
-          emailNotificationsEnabled:
-            buyerEmailEnabled,
-          smsNotificationsEnabled:
-            buyerSmsEnabled,
-        })
-      } catch (error) {
-        await rollback()
-
-        throw new Error(
-          error instanceof Error
-            ? `Retell setup failed: ${error.message}`
-            : 'Retell setup failed.'
-        )
-      }
-    }
-
-    if (automaticallyProvision) {
-      const { data: task, error: queueError } = await supabaseAdmin.rpc('recepta_queue_provisioning', {
-        p_client: newUser.id,
-        p_purchase: phonePurchase.purchaseCount > 0 ? requestedPhoneNumberTotal : 0,
-        p_country: phonePurchase.countryCode, p_area: phonePurchase.areaCode,
-      })
-      if (queueError || !task) {
-        await rollback()
-        return json(503, { error: 'Could not queue automatic Pro provisioning. Retry creating the client.' })
-      }
-      await startProProvisioning(request, newUser.id)
+    let paymentLinkStatus = 'needs_attention'
+    try {
+      const sent = await emailInitialCheckout(supabaseAdmin, stripe, newUser.id, deployment)
+      paymentLinkStatus = sent ? 'sent' : 'queued'
+    } catch (error) {
+      // Keep the client and customer. The next retry uses the same Checkout
+      // attempt, including when Stripe accepted a request before it timed out.
+      console.error('Initial Checkout delivery needs retry:', error instanceof Error ? error.name : 'unknown')
     }
 
     return new Response(
@@ -778,8 +638,8 @@ export default async (request: Request) => {
             guardrailsEnabled,
           phoneNumbers: allPhoneNumbers,
         },
-        aiConfigurationStatus: automaticallyProvision ? 'queued' : 'pending',
-        paymentRequired: !automaticallyProvision,
+        paymentLinkStatus,
+        paymentRequired: true,
       }),
       {
         status: 200,
