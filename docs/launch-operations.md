@@ -20,3 +20,10 @@
 6. Signed-in GraphQL schema visibility is intentional for dashboard tables under tenant RLS; it is not proof of cross-client row access. Anonymous visibility and unnecessary privileged RPC access are revoked.
 
 Automated tests use PostgreSQL and production handlers with synthetic external services. They do not demonstrate a real phone conversation, real card payment or inbox delivery.
+
+## Automated client billing
+
+- In Netlify Functions, set `STRIPE_STANDARD_PRICE_ID` and `STRIPE_PRO_PRICE_ID` to the existing active CAD monthly Stripe prices for C$199 and C$299. Use `STRIPE_STAGING_STANDARD_PRICE_ID` and `STRIPE_STAGING_PRO_PRICE_ID` for Deploy Previews. Recepta validates the prices before creating Checkout.
+- In the Recepta Stripe Sandbox, point an event destination at the isolated Deploy Preview's `/.netlify/functions/stripe-webhook`. Use the Sandbox key and that endpoint's signing secret in Deploy Previews. Subscribe to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `invoice.paid`, `invoice.payment_failed`, `invoice.payment_action_required`, and `customer.subscription.updated` and `deleted`. Use the existing Resend staging key and recipient allowlist to verify the three billing emails.
+- A failed renewal pauses service while the Stripe invoice can still be paid. Configure Stripe's retry policy to leave subscriptions past due when automatic retries end if customers should still be able to recover through the outstanding invoice.
+- Verify an initial Checkout, a renewal, a declined renewal and repayment in the Sandbox before deploying. Repeat the repayment test with an admin pause. Compare the Stripe subscription and invoice IDs and the paid periods and minute balances in Recepta to confirm retries never duplicate a subscription or grant.

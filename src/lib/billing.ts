@@ -12,6 +12,7 @@ export type BillingSubscription = {
     extra_phone_numbers: number
   } | null
   configuration_revision?: number
+  onboarding_billing?: boolean
   plan_name: 'Recepta Standard' | 'Recepta Pro' | null
   monthly_price: number | null
   monthly_minutes: number | null

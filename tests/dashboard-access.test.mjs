@@ -8,7 +8,7 @@ const now=Date.now()
 const period={current_period_start:new Date(now-86400000).toISOString(),current_period_end:new Date(now+86400000).toISOString()}
 
 test('cancelled and unpaid customers retain their workspace with a payment notice',()=>{
- for(const subscription of [null,{status:'pending'},{status:'cancelled',...period},{status:'past_due',...period}]){
+ for(const subscription of [null,{status:'pending'},{status:'cancelled',...period}]){
   const notice=billingAccessNotice(subscription,now)
   assert.ok(notice)
   assert.match(notice.message,subscription?.status==='cancelled' ? /reactivate your subscription/i : /dashboard and pages remain available/)
@@ -16,6 +16,13 @@ test('cancelled and unpaid customers retain their workspace with a payment notic
   assert.equal(notice.action,subscription?.status==='cancelled' ? 'Reactivate subscription' : 'Review Billing & Pay')
  }
  assert.equal(billingAccessNotice({status:'cancelled',...period},now).title,'AI receptionist paused')
+})
+
+test('failed payment points paused customers to invoice recovery', () => {
+  const notice = billingAccessNotice({status:'past_due', ...period}, now)
+  assert.equal(notice.title, 'Payment due')
+  assert.match(notice.message, /secure link in your email/)
+  assert.equal(notice.action, 'Open Billing')
 })
 
 test('paid service is not blocked, including a cancellation scheduled for period end',()=>{

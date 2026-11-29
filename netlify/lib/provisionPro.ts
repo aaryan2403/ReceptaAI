@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { activeCallEmailSettings, normalizeCallEmailSettings } from '../../src/lib/callEmailSettings'
 import { bookingDay, defaultSchedulingSettings } from '../../src/lib/appointmentScheduling'
@@ -10,13 +11,33 @@ import {
 import { loadServiceAccess, serviceDeployment } from './serviceAccess'
 import type { ServiceJob } from './serviceJobs'
 
-export const startProProvisioning = async (request: Request, clientId: string) => {
+const provisioningSignature = (clientId: string, timestamp: string) =>
+  createHmac('sha256', process.env.SUPABASE_SECRET_KEY!).update(`provision:${clientId}:${timestamp}`).digest()
+
+export const verifyPaidProvisioning = (request: Request, clientId: string) => {
+  const timestamp = request.headers.get('x-recepta-provisioning-time') ?? ''
+  const signature = request.headers.get('x-recepta-provisioning-signature') ?? ''
+  return Boolean(process.env.SUPABASE_SECRET_KEY && /^\d{13}$/.test(timestamp)
+    && Math.abs(Date.now() - Number(timestamp)) < 60_000 && /^[a-f0-9]{64}$/.test(signature)
+    && timingSafeEqual(Buffer.from(signature, 'hex'), provisioningSignature(clientId, timestamp)))
+}
+
+export const startProProvisioning = async (request: Request, clientId: string, paidWebhook = false) => {
   try {
     const deployment = serviceDeployment(request)
+    if (deployment.preview && !deployment.previewOrigin) return
     const origin = deployment.previewOrigin ?? receptaRetellOrigin(false)
+    const timestamp = String(Date.now())
+    const headers = new Headers({ 'Content-Type': 'application/json' })
+    if (paidWebhook) {
+      headers.set('x-recepta-provisioning-time', timestamp)
+      headers.set('x-recepta-provisioning-signature', provisioningSignature(clientId, timestamp).toString('hex'))
+    } else {
+      headers.set('Authorization', request.headers.get('authorization') ?? '')
+    }
     const response = await fetch(origin + '/.netlify/functions/provision-pro-background', {
       method: 'POST', body: JSON.stringify({ clientId }), redirect: 'error',
-      headers: { Authorization: request.headers.get('authorization') ?? '', 'Content-Type': 'application/json' },
+      headers,
       signal: AbortSignal.timeout(2500),
     })
     if (!response.ok) console.warn('Immediate Pro provisioning trigger unavailable. The durable job is queued.')
@@ -44,7 +65,9 @@ export const provisionPro = async (db: SupabaseClient, job: ServiceJob,
   if (!await canProvision(db, clientId)) return
   const access = await loadServiceAccess(db, clientId)
   if (access.retention_operation || ['payment_grace_expired','subscription_cancelled','admin_paused'].includes(access.reason)) return
-  if (!access.agent_id || !access.assignment_valid) throw new RetellSetupError('Assign a unique Retell agent to this Pro client.')
+  if (!access.agent_id || !access.assignment_valid) throw new RetellSetupError('Assign a unique Retell agent to this client.')
+  if (access.plan !== 'Recepta Standard' && access.plan !== 'Recepta Pro') throw new RetellSetupError('Choose a supported Recepta plan.')
+  const plan = access.plan
   const apiKey = deployment.key
   if (!apiKey) throw new RetellSetupError('The Retell API key is missing for this deployment.')
   const agentId = access.agent_id
@@ -57,7 +80,7 @@ export const provisionPro = async (db: SupabaseClient, job: ServiceJob,
   // Recheck ownership and the explicit holds before a provider write.
   const verifyAssignment = async () => {
     const current = await loadServiceAccess(db, clientId)
-    if (current.agent_id !== agentId || !current.assignment_valid || !await canProvision(db, clientId)) {
+    if (current.agent_id !== agentId || current.plan !== plan || !current.assignment_valid || !await canProvision(db, clientId)) {
       throw new RetellSetupError('The agent assignment or service authorization changed during provisioning.')
     }
   }
@@ -73,7 +96,7 @@ export const provisionPro = async (db: SupabaseClient, job: ServiceJob,
       await verifyAssignment()
       // If Retell bought the line before a response or DB write failed, the next
       // lease reconciles that exact purchase from Retell's phone inventory.
-      const nickname = `Recepta Pro ${clientId}/${phones.length + 1}`
+      const nickname = `${plan} ${clientId}/${phones.length + 1}`
       const number = await findProvisionedRetellPhone(apiKey, nickname, agentId) ??
         await purchaseRetellPhoneNumber({ apiKey, agentId, countryCode: country, areaCode: area, nickname, deploymentOrigin: origin })
       if (phones.includes(number)) throw new RetellSetupError('The provisioned phone number already belongs to this client.')
@@ -111,7 +134,7 @@ export const provisionPro = async (db: SupabaseClient, job: ServiceJob,
     const appointmentFields = emailSettings ? normalizeCallEmailSettings(emailSettings).customFields :
       normalizeAppointmentFields(metadata?.appointment_custom_fields)
     await syncRetellSchedule({
-      apiKey, agentId, ...scheduleContext, appointmentFields, servicePlan: 'Recepta Pro', appointmentScheduling: true,
+      apiKey, agentId, ...scheduleContext, appointmentFields, servicePlan: plan, appointmentScheduling: plan === 'Recepta Pro',
       ensureCallEvents: true, deploymentOrigin: origin, beforePublish: verifyAssignment,
       preserveAvailability: scheduleContext.schedule.mode === 'unconfigured',
       emailNotificationsEnabled: metadata?.appointment_email_notifications_enabled !== false,
@@ -123,24 +146,26 @@ export const provisionPro = async (db: SupabaseClient, job: ServiceJob,
         demoMode: agent.data.demo_mode === true,
       },
     })
-    // Existing booking policies are preserved. Start new calendars from the
-    // business's supplied opening hours, or capture requests until hours exist.
-    const schedule = getStoredBusinessSchedule(agent.data.business_hours)
-    const rules = defaultSchedulingSettings(schedule.timeZone)
-    rules.email_owner = true
-    rules.email_customer = metadata?.appointment_email_notifications_enabled !== false
-    if (schedule.mode !== 'unconfigured') {
-      rules.enabled = true
-      rules.weekly = Object.fromEntries(schedule.hours.map((day, index) => [
-        String(index + 1),
-        schedule.mode === '24/7'
-          ? { ...bookingDay(true), start: '00:00', end: '24:00' }
-          : { ...bookingDay(day.open), start: day.start, end: day.end },
-      ]))
+    if (plan === 'Recepta Pro') {
+      // Existing booking policies are preserved. Start new calendars from the
+      // business's supplied opening hours, or capture requests until hours exist.
+      const schedule = getStoredBusinessSchedule(agent.data.business_hours)
+      const rules = defaultSchedulingSettings(schedule.timeZone)
+      rules.email_owner = true
+      rules.email_customer = metadata?.appointment_email_notifications_enabled !== false
+      if (schedule.mode !== 'unconfigured') {
+        rules.enabled = true
+        rules.weekly = Object.fromEntries(schedule.hours.map((day, index) => [
+          String(index + 1),
+          schedule.mode === '24/7'
+            ? { ...bookingDay(true), start: '00:00', end: '24:00' }
+            : { ...bookingDay(day.open), start: day.start, end: day.end },
+        ]))
+      }
+      const settings = await db.from('booking_settings').upsert({ ...rules, client_id: clientId,
+        sync_agent_id: agentId, synced_at: new Date().toISOString() }, { onConflict: 'client_id', ignoreDuplicates: true })
+      if (settings.error) throw settings.error
     }
-    const settings = await db.from('booking_settings').upsert({ ...rules, client_id: clientId,
-      sync_agent_id: agentId, synced_at: new Date().toISOString() }, { onConflict: 'client_id', ignoreDuplicates: true })
-    if (settings.error) throw settings.error
 
     const completion = await db.rpc('recepta_complete_provisioning', {
       p_client: clientId, p_lease: job.lease_token, p_agent: agentId, p_phone_numbers: [...phones].sort(),

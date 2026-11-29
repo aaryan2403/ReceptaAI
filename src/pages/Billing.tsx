@@ -64,6 +64,7 @@ export default function Billing() {
   }, [])
 
   const checkoutConfiguration = subscription ? { ...subscription, ...(subscription.pending_configuration ?? {}) } : null
+  const awaitingPayment = subscription?.onboarding_billing && subscription.status === 'pending' && !subscription.stripe_subscription_id
   const monthlyMinutes = Math.floor(Number(selectedMinutes))
   const proposedTotal = useMemo(() => {
     if (!subscription || !Number.isFinite(monthlyMinutes)) return 0
@@ -172,7 +173,7 @@ export default function Billing() {
       ? 'Payment due'
       : subscription?.status === 'cancelled'
         ? 'Cancelled'
-        : 'Setup pending'
+        : awaitingPayment ? 'Awaiting Payment' : 'Setup pending'
 
   const nextBillingLabel = subscription?.next_billing_date
     ? new Date(subscription.next_billing_date).toLocaleDateString('en-CA', {
@@ -305,6 +306,18 @@ export default function Billing() {
               Looking for plans, models or add-ons? <a href="/our-product#plans" style={{ color: '#81e7a6', textDecoration: 'underline' }}>Explore Our Product</a> or <a href="/contact" style={{ color: '#81e7a6', textDecoration: 'underline' }}>contact Recepta</a> to discuss a change.
             </p>
 
+            {awaitingPayment ? (
+              <section className="billingConfigurator">
+                <div className="billingConfiguratorHeading">
+                  <h2>Complete your first payment</h2>
+                  <p>{Number(subscription.monthly_minutes ?? 0).toLocaleString()} call minutes per month. Recepta activates your receptionist after Stripe confirms payment.</p>
+                </div>
+                <button type="button" className="btn btnPrimary billingUpdateSubscription"
+                  onClick={startMinuteCheckout} disabled={saving}>
+                  {saving ? 'Opening secure payment…' : 'Continue to Stripe Checkout'}
+                </button>
+              </section>
+            ) : (
             <section className="billingConfigurator">
               <div className="billingConfiguratorHeading">
                 <span className="billingPremiumEyebrow">MONTHLY MINUTES</span>
@@ -386,6 +399,7 @@ export default function Billing() {
                 <p className="billingCheckoutDisclaimer">Stripe billing changes take effect after successful payment. Your current service access appears above.</p>
               </div>
             </section>
+            )}
           </>
         )}
       </section>

@@ -44,20 +44,24 @@ export const buildBillingNotice = (
   subscription: BillingSubscription,
   usedSeconds: number,
   invoiceUrl?: string | null,
+  welcome = false,
+  origin = billingOrigin(),
 ): NotificationPayload => {
   const balance = calculateMinuteBalance(subscription, usedSeconds)
   const renewal = dateLabel(subscription.current_period_end)
   const titles: Record<NotificationKind, string> = {
     renewal_reminder: `Your Recepta subscription renews on ${renewal}`,
-    payment_success: 'Recepta payment confirmed — your minute balance',
+    payment_success: welcome ? 'Welcome to Recepta — payment confirmed' : 'Recepta payment confirmed — your minute balance',
     payment_failed: 'Recepta payment failed — update your payment method',
     usage_80: 'You have used 80% of your Recepta minutes',
     usage_100: 'Your Recepta minute allowance has been used',
   }
   const introductions: Record<NotificationKind, string> = {
     renewal_reminder: `Your subscription is due to renew automatically on ${renewal}. Stripe will attempt to charge your saved payment method.`,
-    payment_success: 'Stripe has confirmed your payment. Your paid monthly allowance and eligible rollover minutes are available for the billing cycle below.',
-    payment_failed: `Stripe could not collect your subscription payment. Open Billing to update your card or complete payment. ${subscription.plan_name === 'Recepta Pro' ? 'Check your dashboard for the current service status and payment grace deadline.' : 'Paid minutes are available once payment is confirmed.'}`,
+    payment_success: welcome
+      ? 'Welcome to Recepta! Your first payment is confirmed, and your AI receptionist is being activated automatically. Your monthly minute allowance is shown below.'
+      : 'Stripe has confirmed your payment. Your paid monthly allowance and eligible rollover minutes are available for the billing cycle below.',
+    payment_failed: 'Stripe could not collect your subscription payment. Recepta has paused your service. Use the secure Stripe invoice link below to pay, or open Billing to update your card. Service resumes automatically after payment unless your account is on an admin hold.',
     usage_80: 'You are approaching your paid call allowance. Open billing to request or pay for a higher allowance before it runs out.',
     usage_100: 'Your paid call allowance has been used. Recepta pauses new AI calls at the limit; calls already in progress can finish. Open billing to arrange more minutes or contact Recepta.',
   }
@@ -76,7 +80,7 @@ export const buildBillingNotice = (
       `Billing cycle ends/renews: ${renewal}`,
       ...(kind === 'renewal_reminder' ? [`Unused monthly minutes eligible for the next paid cycle so far: ${formatMinuteSeconds(balance.nextRolloverSeconds)}. This can change with further calls.`] : []),
       '', 'Rollover is used first, lasts one additional billing cycle, and requires a paid renewal. Old rollover does not roll over again. Unused minutes are forfeited when your subscription ends.',
-      '', `Manage billing: ${billingOrigin()}/dashboard/billing`,
+      '', `Manage billing: ${origin}/dashboard/billing`,
       ...(invoiceUrl ? [`Stripe invoice: ${invoiceUrl}`] : []),
     ].join('\n'),
   }
@@ -89,12 +93,14 @@ export const queueBillingNotice = async (
   subscription: BillingSubscription,
   usedSeconds = 0,
   invoiceUrl?: string | null,
+  welcome = false,
+  origin?: string,
 ) => {
   const { error } = await db.from('billing_notifications').upsert({
     notification_key: key,
     client_id: subscription.client_id,
     kind,
-    payload: buildBillingNotice(kind, subscription, usedSeconds, invoiceUrl),
+    payload: buildBillingNotice(kind, subscription, usedSeconds, invoiceUrl, welcome, origin),
   }, { onConflict: 'notification_key', ignoreDuplicates: true })
   if (error) throw error
 }
@@ -110,15 +116,34 @@ export const queueUsageNotice = async (db: SupabaseClient, subscription: Billing
 
 // Failed deliveries remain in the outbox for the next scheduled retry. A database
 // lease plus Resend's idempotency key protects concurrent webhook/scheduler runs.
-export const deliverBillingNotices = async (db: SupabaseClient, limit = 5) => {
-  const apiKey = configuredEmailApiKey()
+export const deliverBillingNotices = async (db: SupabaseClient, limit = 5, preview?: boolean, key?: string) => {
+  const apiKey = configuredEmailApiKey(preview)
   if (!apiKey) { console.error('Billing notices are queued; RESEND_API_KEY is missing.'); return }
-  const { data, error } = await db.rpc('claim_recepta_billing_notifications', { p_limit: limit })
+  const { data, error } = await (key
+    ? db.rpc('claim_recepta_billing_notice', { p_key: key })
+    : db.rpc('claim_recepta_billing_notifications', { p_limit: limit }))
   if (error) throw error
   for (const notice of data ?? []) {
     await new Promise((resolve) => setTimeout(resolve, 550))
     try {
       if (await isDeletingClient(db,notice.client_id)) continue
+      if (notice.kind === 'initial_checkout') {
+        const [attempt, subscription] = await Promise.all([
+          db.from('recepta_initial_checkout').select('stripe_session_id').eq('client_id', notice.client_id).maybeSingle(),
+          db.from('subscriptions').select('stripe_subscription_id,configuration_revision').eq('client_id', notice.client_id).maybeSingle(),
+        ])
+        if (attempt.error || subscription.error) throw new Error('Could not verify the current Checkout link.')
+        if (!subscription.data || subscription.data.stripe_subscription_id ||
+          String(subscription.data.configuration_revision) !== notice.payload.quote_revision ||
+          attempt.data?.stripe_session_id !== notice.payload.checkout_session_id ||
+          notice.payload.expires_at * 1000 <= Date.now()) {
+          const skipped = await db.from('billing_notifications').update({
+            last_error: 'Checkout link is no longer current.', first_send_at: '2000-01-01T00:00:00Z', mail_payload: null,
+          }).eq('notification_key', notice.notification_key)
+          if (skipped.error) throw skipped.error
+          continue
+        }
+      }
       let mail = notice.mail_payload
       if (!mail) {
         const { data: client, error: clientError } = await db.from('clients')
@@ -141,7 +166,7 @@ export const deliverBillingNotices = async (db: SupabaseClient, limit = 5) => {
         const prepared = await db.from('billing_notifications').update({ mail_payload:mail,first_send_at:new Date().toISOString() }).eq('notification_key',notice.notification_key)
         if (prepared.error) throw new Error('Could not preserve the billing email before sending.')
       }
-      assertEmailRecipients(mail.to as string[])
+      assertEmailRecipients(mail.to as string[], preview)
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': notice.notification_key },
