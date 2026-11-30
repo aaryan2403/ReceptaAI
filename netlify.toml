@@ -1,0 +1,6 @@
+# `npm run build` also prerenders public pages and generates sitemap.xml,
+# robots.txt and _redirects (scripts/prerender.mjs). Skipping it would leave
+# the site without its routing rules, so the command is pinned here.
+[build]
+  command = "npm run build"
+  publish = "dist"

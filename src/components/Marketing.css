@@ -436,3 +436,38 @@
 .marketingPage .marketingValues article { border-color:#19532f; }
 .marketingPage .marketingValues article>div { color:#00e676; }
 .marketingPage .marketingPromise { border-color:#164329; }
+
+/* Industry and partner landing pages */
+.marketingFooterTop { grid-template-columns:1.5fr 1fr 1.1fr 1fr; }
+.landingHero { padding-bottom:40px; }
+.landingBreadcrumb ol { list-style:none; display:flex; flex-wrap:wrap; gap:8px; margin:0 0 26px; padding:0; font-size:11px; color:#8fae99; }
+.landingBreadcrumb li+li::before { content:'/'; margin-right:8px; color:#3f6a4c; }
+.landingBreadcrumb a { color:#a9c9b3; }
+.landingBreadcrumb a:hover { color:#00e676; }
+.landingUseCases { display:grid; grid-template-columns:repeat(2,1fr); gap:24px; }
+.landingUseCases article { border:1px solid #17472a; border-radius:10px; padding:32px; background:#020c06; }
+.landingUseCases svg { color:#00e676; }
+.landingUseCases h3 { font-size:22px; margin-block:20px 14px; }
+.landingUseCases blockquote { margin:0 0 14px; padding:12px 16px; border-left:2px solid #00c853; background:#06180b; border-radius:0 6px 6px 0; color:#d7eadc; font-size:14px; line-height:1.6; }
+.landingUseCases p { font-size:13px; }
+.marketingPage .landingUseCaseNote { margin-top:22px; }
+.landingPriceFacts { display:grid; grid-template-columns:repeat(3,1fr); gap:24px; margin-top:36px; padding-top:28px; border-top:1px solid #174329; }
+.landingPriceFacts>div { display:flex; gap:12px; align-items:flex-start; }
+.landingPriceFacts svg { color:#00e676; flex-shrink:0; margin-top:5px; }
+.landingPriceFacts p { font-size:12px; }
+.landingPriceFacts strong { color:#d7eadc; font-weight:550; }
+.marketingPage .landingPriceNote { margin-top:22px; }
+.landingPriceNote a,.marketingClosing p a { color:#72e59d; display:inline-flex; align-items:center; gap:5px; }
+.landingRelated { padding-block:20px 40px; }
+.landingRelated h2.marketingEyebrow { font-size:10px; letter-spacing:.16em; margin-bottom:20px; }
+.landingRelated ul { list-style:none; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin:0; padding:0; }
+.landingRelated a { display:grid; grid-template-columns:1fr auto; gap:6px 12px; align-items:center; padding:20px 22px; border:1px solid #17472a; border-radius:8px; background:#020c06; transition:border-color .18s,background .18s; height:100%; }
+.landingRelated a:hover { border-color:#00c853; background:#06180b; }
+.landingRelated strong { color:#edf0e9; font-size:14px; font-weight:550; }
+.landingRelated span { grid-column:1; color:#93ad9b; font-size:11px; }
+.landingRelated svg { grid-row:1/span 2; grid-column:2; color:#00e676; }
+@media (max-width:1100px) { .marketingFooterTop { grid-template-columns:1fr 1fr 1fr; }.marketingFooterTop>div:first-child { grid-column:1/-1; } }
+@media (max-width:800px) { .landingUseCases,.landingPriceFacts { grid-template-columns:1fr; }.landingUseCases article { padding:26px; } }
+@media (max-width:560px) { .marketingFooterTop { grid-template-columns:1fr 1fr; } .landingUseCases h3 { font-size:20px; } }
+/* Keep footer column headings at their intended size on small screens. */
+.marketingPage .marketingFooterTop h2 { font-size:11px; }

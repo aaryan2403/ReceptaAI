@@ -28,6 +28,7 @@ import {
   ZapIcon,
 } from './icons'
 import useTilt from '../hooks/useTilt'
+import { LANDING_PAGES } from '../seo/site'
 
 type IconComponent = ComponentType<{ size?: number; className?: string }>
 
@@ -344,6 +345,15 @@ export default function Landing() {
                     Appointment preferences captured for your team to confirm
                   </li>
                 </ul>
+
+                <nav className="industryLinks" aria-label="Recepta by industry">
+                  <span>Recepta for</span>
+                  {LANDING_PAGES.map((page) => (
+                    <a key={page.path} href={page.path}>
+                      {page.label}
+                    </a>
+                  ))}
+                </nav>
               </div>
 
               <TiltCard className="panel">
@@ -551,7 +561,7 @@ export default function Landing() {
 
         <footer className="footer" id="company">
           <div className="container footerInner">
-            <img className="footerLogo" src="/components/logoR.png" alt="Recepta" />
+            <img className="footerLogo" src="/components/logoR.png" alt="Recepta" width="640" height="152" loading="lazy" />
 
             <nav className="footerLinks" aria-label="Footer">
               <a className="footerLink" href="/our-product">
@@ -574,6 +584,7 @@ export default function Landing() {
                 <CalendarIcon size={14} />
                 Book Appointment
               </button>
+              <a className="footerLink" href="/partners">Partners</a>
               <a className="footerLink" href="/privacy">Privacy</a>
               <a className="footerLink" href="/terms">Terms</a>
               <a className="footerLink" href="/about">About Us</a>

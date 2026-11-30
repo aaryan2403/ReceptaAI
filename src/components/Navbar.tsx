@@ -10,7 +10,7 @@ export default function Navbar({ onBook }: { onBook: () => void }) {
     <header className="nav navMinimal">
       <div className="container navMinimalInner">
         <a className="navBrand" href="/" aria-label="Recepta home">
-          <img className="navLogo" src="/components/logoR.png" alt="Recepta" />
+          <img className="navLogo" src="/components/logoR.png" alt="Recepta" width="640" height="152" fetchPriority="high" />
         </a>
 
         <button className="marketingMenuToggle" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="public-navigation" onClick={() => setOpen(!open)}>{open ? <X size={22} /> : <Menu size={22} />}</button>

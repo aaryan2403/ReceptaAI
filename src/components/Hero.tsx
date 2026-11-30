@@ -7,11 +7,12 @@ export default function Hero({ onBook }: { onBook: () => void }) {
         <div className="heroNewGlow" />
 
         <div className="heroNewContent">
-          <div className="heroNewEyebrow">
-            AI RECEPTIONIST FOR MODERN BUSINESSES
-          </div>
-
-          <h1 className="heroNewTitle">RECEPTA</h1>
+          {/* Same visual layout as before; the eyebrow is part of the h1 so the
+              page heading describes the service, not just the brand name. */}
+          <h1 className="heroNewHeading">
+            <span className="heroNewEyebrow">AI RECEPTIONIST FOR MODERN BUSINESSES</span>
+            <span className="heroNewTitle">RECEPTA</span>
+          </h1>
 
           <p className="heroNewSubtitle">
             A clear first response. A captured next step.

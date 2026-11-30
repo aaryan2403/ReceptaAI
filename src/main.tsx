@@ -1,51 +1,50 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { StrictMode, lazy } from 'react'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import './index.css'
 
-import App from './App.tsx'
-import Login from './pages/Login.tsx'
-import Dashboard from './pages/Dashboard.tsx'
-import Calls from './pages/Calls.tsx'
-import Agent from './pages/Agent.tsx'
-import Billing from './pages/Billing.tsx'
-import Settings from './pages/Settings.tsx'
-import ResetPassword from './pages/ResetPassword.tsx'
-import Admin from './pages/Admin.tsx'
-import AdminOperationsPage from './pages/AdminOperationsPage.tsx'
-import CustomerRequests from './pages/CustomerRequests.tsx'
-import AdminRequests from './pages/AdminRequests.tsx'
-import Demo from './pages/Demo.tsx'
-import Legal from './pages/Legal.tsx'
-import OurProduct from './pages/OurProduct.tsx'
-import Contact from './pages/Contact.tsx'
-import About from './pages/About.tsx'
+import { publicRoutes } from './routes/publicRoutes.tsx'
+import NotFound from './pages/NotFound.tsx'
+import Loading from './components/RouteLoading.tsx'
+import { RouteHead } from './seo/head.ts'
 
-import ProtectedRoute from './components/ProtectedRoute.tsx'
-import AdminRoute from './components/AdminRoute.tsx'
+const ProtectedRoute = lazy(() => import('./components/ProtectedRoute.tsx'))
+const AdminRoute = lazy(() => import('./components/AdminRoute.tsx'))
 
-createRoot(document.getElementById('root')!).render(
+// Signed-in and admin pages load on demand so public marketing pages
+// don't download dashboard, Supabase and voice SDK code up front.
+const Login = lazy(() => import('./pages/Login.tsx'))
+const Dashboard = lazy(() => import('./pages/Dashboard.tsx'))
+const Calls = lazy(() => import('./pages/Calls.tsx'))
+const Agent = lazy(() => import('./pages/Agent.tsx'))
+const Billing = lazy(() => import('./pages/Billing.tsx'))
+const Settings = lazy(() => import('./pages/Settings.tsx'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword.tsx'))
+const Admin = lazy(() => import('./pages/Admin.tsx'))
+const AdminOperationsPage = lazy(() => import('./pages/AdminOperationsPage.tsx'))
+const CustomerRequests = lazy(() => import('./pages/CustomerRequests.tsx'))
+const AdminRequests = lazy(() => import('./pages/AdminRequests.tsx'))
+const Demo = lazy(() => import('./pages/Demo.tsx'))
+
+
+const app = (
   <StrictMode>
     <BrowserRouter>
+      <RouteHead />
       <Routes>
-        {/* Public */}
-        <Route path="/" element={<App />} />
-        <Route path="/our-product" element={<OurProduct />} />
+        {/* Public (prerendered) */}
+        {publicRoutes.map(route => <Route key={route.path} path={route.path} element={route.element} />)}
         <Route path="/product" element={<Navigate to="/our-product" replace />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/demo" element={<Demo />} />
-        <Route path="/privacy" element={<Legal page="privacy" />} />
-        <Route path="/terms" element={<Legal page="terms" />} />
+        <Route path="/demo" element={<Loading><Demo /></Loading>} />
 
         <Route
           path="/login"
-          element={<Login />}
+          element={<Loading><Login /></Loading>}
         />
 
         <Route
           path="/reset-password"
-          element={<ResetPassword />}
+          element={<Loading><ResetPassword /></Loading>}
         />
 
         {/* =====================================================
@@ -57,9 +56,9 @@ createRoot(document.getElementById('root')!).render(
         <Route
           path="/dashboard"
           element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
+            <Loading><ProtectedRoute>
+              <Loading><Dashboard /></Loading>
+            </ProtectedRoute></Loading>
           }
         />
 
@@ -67,9 +66,9 @@ createRoot(document.getElementById('root')!).render(
         <Route
           path="/dashboard/calls"
           element={
-            <ProtectedRoute>
-              <Calls />
-            </ProtectedRoute>
+            <Loading><ProtectedRoute>
+              <Loading><Calls /></Loading>
+            </ProtectedRoute></Loading>
           }
         />
 
@@ -77,27 +76,27 @@ createRoot(document.getElementById('root')!).render(
         <Route
           path="/dashboard/calendar"
           element={
-            <ProtectedRoute>
+            <Loading><ProtectedRoute>
               <Navigate to="/dashboard/calls" replace />
-            </ProtectedRoute>
+            </ProtectedRoute></Loading>
           }
         />
 
         <Route
           path="/dashboard/employees"
           element={
-            <ProtectedRoute>
+            <Loading><ProtectedRoute>
               <Navigate to="/dashboard/calls" replace />
-            </ProtectedRoute>
+            </ProtectedRoute></Loading>
           }
         />
 
         <Route
           path="/dashboard/employee-hours"
           element={
-            <ProtectedRoute>
+            <Loading><ProtectedRoute>
               <Navigate to="/dashboard/calls" replace />
-            </ProtectedRoute>
+            </ProtectedRoute></Loading>
           }
         />
 
@@ -105,9 +104,9 @@ createRoot(document.getElementById('root')!).render(
         <Route
           path="/dashboard/agent"
           element={
-            <ProtectedRoute>
-              <Agent />
-            </ProtectedRoute>
+            <Loading><ProtectedRoute>
+              <Loading><Agent /></Loading>
+            </ProtectedRoute></Loading>
           }
         />
 
@@ -116,9 +115,9 @@ createRoot(document.getElementById('root')!).render(
         <Route
           path="/dashboard/billing"
           element={
-            <ProtectedRoute>
-              <Billing />
-            </ProtectedRoute>
+            <Loading><ProtectedRoute>
+              <Loading><Billing /></Loading>
+            </ProtectedRoute></Loading>
           }
         />
 
@@ -127,9 +126,9 @@ createRoot(document.getElementById('root')!).render(
         <Route
           path="/dashboard/settings"
           element={
-            <ProtectedRoute>
-              <Settings />
-            </ProtectedRoute>
+            <Loading><ProtectedRoute>
+              <Loading><Settings /></Loading>
+            </ProtectedRoute></Loading>
           }
         />
 
@@ -137,9 +136,9 @@ createRoot(document.getElementById('root')!).render(
         <Route
           path="/dashboard/requests"
           element={
-            <ProtectedRoute>
-              <CustomerRequests />
-            </ProtectedRoute>
+            <Loading><ProtectedRoute>
+              <Loading><CustomerRequests /></Loading>
+            </ProtectedRoute></Loading>
           }
         />
 
@@ -150,33 +149,40 @@ createRoot(document.getElementById('root')!).render(
         <Route
           path="/admin"
           element={
-            <AdminRoute>
-              <Admin />
-            </AdminRoute>
+            <Loading><AdminRoute>
+              <Loading><Admin /></Loading>
+            </AdminRoute></Loading>
           }
         />
 
         <Route
           path="/admin/client/:id"
           element={
-            <AdminRoute>
+            <Loading><AdminRoute>
               <Navigate to="/admin" replace />
-            </AdminRoute>
+            </AdminRoute></Loading>
           }
         />
 
         <Route
           path="/admin/requests"
           element={
-            <AdminRoute>
-              <AdminRequests />
-            </AdminRoute>
+            <Loading><AdminRoute>
+              <Loading><AdminRequests /></Loading>
+            </AdminRoute></Loading>
           }
         />
 
-        <Route path="/admin/operations" element={<AdminRoute><AdminOperationsPage /></AdminRoute>} />
+        <Route path="/admin/operations" element={<Loading><AdminRoute><Loading><AdminOperationsPage /></Loading></AdminRoute></Loading>} />
 
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
-  </StrictMode>,
+  </StrictMode>
 )
+
+// Public pages arrive as prerendered HTML and are hydrated; the app shell
+// used for private routes has an empty root and is rendered normally.
+const container = document.getElementById('root')!
+if (container.hasChildNodes()) hydrateRoot(container, app)
+else createRoot(container).render(app)

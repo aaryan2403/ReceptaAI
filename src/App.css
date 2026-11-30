@@ -9213,3 +9213,13 @@
     min-height: 42px;
   }
 }
+
+/* SEO: the hero eyebrow and brand name share one h1 without changing their look. */
+.heroNewHeading { margin: 0; font: inherit; color: inherit; letter-spacing: normal; }
+.heroNewHeading > span { display: block; }
+
+/* Homepage links to industry landing pages. */
+.industryLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 26px; font-size: 13px; }
+.industryLinks span { color: rgba(255, 255, 255, 0.55); margin-right: 4px; }
+.industryLinks a { color: #b9f5cf; border: 1px solid rgba(0, 200, 83, 0.28); border-radius: 999px; padding: 6px 12px; text-decoration: none; transition: background 0.18s, border-color 0.18s; }
+.industryLinks a:hover, .industryLinks a:focus-visible { background: rgba(0, 200, 83, 0.12); border-color: rgba(0, 230, 118, 0.6); }

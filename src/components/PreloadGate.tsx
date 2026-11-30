@@ -1,5 +1,5 @@
-import lottie, { type AnimationItem } from 'lottie-web'
-import type { ReactNode } from 'react'
+import type { AnimationItem } from 'lottie-web'
+import type { ReactNode, RefObject } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 type PreloadGateProps = {
@@ -35,18 +35,23 @@ export default function PreloadGate({ children }: PreloadGateProps) {
 
     const animContainer = animRef.current
     let animInstance: AnimationItem | null = null
+    let cancelled = false
 
+    // Loaded on demand so the animation library stays out of the main bundle.
     if (animContainer) {
-      animInstance = lottie.loadAnimation({
-        container: animContainer,
-        renderer: 'svg',
-        loop: true,
-        autoplay: true,
-        path: '/components/BlobLoad.json',
-        rendererSettings: {
-          preserveAspectRatio: 'xMidYMid meet',
-        },
-      })
+      void import('lottie-web').then(({ default: lottie }) => {
+        if (cancelled) return
+        animInstance = lottie.loadAnimation({
+          container: animContainer,
+          renderer: 'svg',
+          loop: true,
+          autoplay: true,
+          path: '/components/BlobLoad.json',
+          rendererSettings: {
+            preserveAspectRatio: 'xMidYMid meet',
+          },
+        })
+      }).catch(() => undefined)
     }
 
     const finishTimer = window.setTimeout(() => {
@@ -54,17 +59,25 @@ export default function PreloadGate({ children }: PreloadGateProps) {
     }, 1600)
 
     return () => {
+      cancelled = true
       window.clearTimeout(finishTimer)
       animInstance?.destroy()
     }
   }, [])
 
-  if (isDone) {
-    return <>{children}</>
-  }
-
+  // The page renders underneath the overlay from the start, so its content is
+  // part of the prerendered HTML (crawlable) and ready when the overlay fades.
   return (
-    <div className={isExiting ? 'preload preload--exit' : 'preload'}>
+    <>
+      {children}
+      {!isDone && <PreloadOverlay animRef={animRef} isExiting={isExiting} />}
+    </>
+  )
+}
+
+function PreloadOverlay({ animRef, isExiting }: { animRef: RefObject<HTMLDivElement | null>; isExiting: boolean }) {
+  return (
+    <div className={isExiting ? 'preload preload--exit' : 'preload'} aria-hidden="true">
       <div className="preloadGlow" />
 
       <div className="preloadContent">

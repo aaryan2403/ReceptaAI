@@ -3,7 +3,7 @@ import MarketingLayout from '../components/MarketingLayout'
 import { DISCOVERY_CALL_URL, RECEPTA_EMAIL } from '../lib/publicCompany'
 
 export default function Contact() {
-  return <MarketingLayout title="Contact Us" description="Talk to Recepta about an AI receptionist for your business. Email Recepta or book a discovery call to discuss call answering, setup and pricing.">
+  return <MarketingLayout>
     <section className="marketingContainer marketingContactHero">
       <span className="marketingEyebrow">GOOD CONVERSATIONS START HERE</span>
       <h1>Let’s talk<br /><span>about your next hello.</span></h1>
