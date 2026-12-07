@@ -17,8 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      # The main Recepta project. Not secret: the same address is in the website's public code.
+      # The main Recepta project and its publishable key. Neither is secret: both are already in the
+      # website's public code. On their own they cannot read or write any table; the job's only access
+      # is lf_ingest, which also requires the LEADFINDER_INGEST_SECRET below.
       SUPABASE_URL: https://qkdsdaboxkysabnbjmej.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_u3Bs7u6ldL7OsWU34p6Uog_IiNpXbJr
     defaults:
       run:
         working-directory: tools/leadfinder
@@ -31,7 +34,6 @@ jobs:
       - name: Check database connection
         # Prints only an HTTP status and a plain explanation, never the key or the secret.
         env:
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
         run: |
           body=$(jq -n --arg s "$LEADFINDER_INGEST_SECRET" '{p_secret: $s, p_action: "settings", p_payload: {}}')
@@ -39,7 +41,7 @@ jobs:
             -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" -d "$body")
           case "$code" in
             200) echo "Connected to the main Recepta project; ingest secret accepted." ;;
-            401) echo "::error::HTTP 401: SUPABASE_PUBLISHABLE_KEY is not the main project's publishable key."; exit 1 ;;
+            401) echo "::error::HTTP 401: the main project rejected the publishable key in this workflow."; exit 1 ;;
             403) echo "::error::HTTP 403: LEADFINDER_INGEST_SECRET does not match the hash saved in the database (or is under 32 characters)."; exit 1 ;;
             *) echo "::error::Database check failed with HTTP $code."; exit 1 ;;
           esac
@@ -48,7 +50,6 @@ jobs:
       - name: Find leads
         # Logs print counts only; lead details go to the admin-only lf_runs/lf_leads tables.
         env:
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           EXA_API_KEY: ${{ secrets.EXA_API_KEY }}   # optional; Exa is skipped when this secret is not set
