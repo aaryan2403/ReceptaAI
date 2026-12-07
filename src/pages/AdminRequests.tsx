@@ -231,6 +231,9 @@ export default function AdminRequests() {
               Clients
             </a>
             <AdminRequestsNavItem active count={newCount} />
+            <a href="/admin/company-numbers" className="adminNavItem">
+              Recepta Company Numbers
+            </a>
           </nav>
         </div>
       </aside>

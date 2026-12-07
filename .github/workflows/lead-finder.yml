@@ -1,0 +1,58 @@
+name: Lead finder (daily)
+
+on:
+  schedule:
+    - cron: "17 10 * * *"   # 10:17 UTC daily (5:17am Toronto in winter)
+  workflow_dispatch: {}
+
+concurrency:
+  group: lead-finder
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  find-leads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: tools/leadfinder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Unit tests
+        run: pytest -q -m "not llm"
+      - name: Find leads
+        # Logs print counts only; lead details go to the admin-only lf_runs/lf_leads tables.
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: python -m leadfinder.run
+
+  classifier-check:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/leadfinder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Owner test cases against the real AI model
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: pytest -v -m llm

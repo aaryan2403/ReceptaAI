@@ -14,6 +14,7 @@ export default function AdminOperationsPage() {
           <AdminRequestsNavItem />
           <a href="/admin#demo-links" className="adminNavItem">Demo links</a>
           <a href="/admin/operations" className="adminNavItem adminNavItem--active" aria-current="page">Operations</a>
+          <a href="/admin/company-numbers" className="adminNavItem">Recepta Company Numbers</a>
         </nav>
       </div>
     </aside>
