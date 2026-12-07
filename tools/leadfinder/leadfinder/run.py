@@ -30,7 +30,9 @@ class Caps:
     @classmethod
     def from_env(cls) -> "Caps":
         g = lambda k, d: int(os.getenv(k, d))
-        return cls(g("TAVILY_QUERIES", 18), g("EXA_QUERIES", 25), g("LLM_CALLS", 300),
+        # Exa is optional: without an EXA_API_KEY it is skipped entirely.
+        exa = g("EXA_QUERIES", 25) if os.getenv("EXA_API_KEY", "").strip() else 0
+        return cls(g("TAVILY_QUERIES", 18), exa, g("LLM_CALLS", 300),
                    g("SITE_LOOKUPS", g("EMAIL_LOOKUPS", 15)))
 
 

@@ -40,23 +40,32 @@ the leads back. If the ingest secret ever leaks, replace it (see below); nothing
 | `SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys → **Publishable key** (`sb_publishable_…`) |
 | `LEADFINDER_INGEST_SECRET` | the 64-character value you were given (never commit it) |
 | `TAVILY_API_KEY` | https://app.tavily.com (free: 1,000 credits/month) |
-| `EXA_API_KEY` | https://dashboard.exa.ai (one-time $10 credit; optional) |
+| `EXA_API_KEY` | optional: leave it out to skip Exa (https://dashboard.exa.ai, one-time $10 credit) |
 | `GEMINI_API_KEY` | https://aistudio.google.com/apikey (free tier) |
 | `GROQ_API_KEY` | https://console.groq.com/keys (free tier, backup classifier) |
 
 Then **Actions → Lead finder (daily) → Run workflow** once. After that it runs every day at
 10:17 UTC. A manual run also checks the four owner test cases against the real AI model.
 
-### Replacing the ingest secret
-Generate a new one (`openssl rand -hex 32`), put it in GitHub, then in the Supabase SQL editor:
-```sql
-delete from recepta_private.lf_ingest_keys;
-insert into recepta_private.lf_ingest_keys (key_hash, label)
-values (encode(sha256(convert_to('NEW_SECRET_HERE', 'UTF8')), 'hex'), 'github-actions');
-```
+### Setting or replacing the ingest secret
+The database never stores the password itself, only its SHA-256 fingerprint (hash), in the table
+`recepta_private.lf_ingest_keys`. To set it:
+
+1. Make a password of at least 32 characters (for example `openssl rand -hex 32`) and save it as
+   the GitHub secret `LEADFINDER_INGEST_SECRET`.
+2. Work out its hash on your own computer, so the password itself never leaves it:
+   - Mac/Linux: `read -rs P && printf '%s' "$P" | shasum -a 256 && unset P` (paste, press Enter)
+   - Windows PowerShell: `$p = Read-Host; [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($p))).Replace('-','').ToLower()`
+3. Supabase → SQL Editor → run (with the 64-character hash in place of `PASTE_HASH_HERE`):
+   ```sql
+   delete from recepta_private.lf_ingest_keys;
+   insert into recepta_private.lf_ingest_keys (key_hash, label)
+   values (lower('PASTE_HASH_HERE'), 'github-actions');
+   ```
 
 ## Exa is optional (one-time credit)
-Exa's $10 is a one-time credit, so the dashboard shows what is left and has an **Exa search on/off**
+Exa is skipped completely when the `EXA_API_KEY` secret is not set. Exa's $10 is a one-time
+credit, so the dashboard shows what is left and has an **Exa search on/off**
 switch. The job records Exa's reported cost after every run and turns Exa **off automatically**
 when less than $1.50 remains. With Exa off, the job uses Tavily only.
 

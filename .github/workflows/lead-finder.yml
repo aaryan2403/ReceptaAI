@@ -25,6 +25,16 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - name: Check database address
+        # Compares without printing the value: fails unless SUPABASE_URL is the main Recepta project.
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        run: |
+          if [ "${SUPABASE_URL%/}" = "https://qkdsdaboxkysabnbjmej.supabase.co" ]; then
+            echo "SUPABASE_URL points to the main Recepta project."
+          else
+            echo "::error::SUPABASE_URL does not point to https://qkdsdaboxkysabnbjmej.supabase.co"; exit 1
+          fi
       - name: Unit tests
         run: pytest -q -m "not llm"
       - name: Find leads
@@ -34,7 +44,7 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
-          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}   # optional; Exa is skipped when this secret is not set
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: python -m leadfinder.run
