@@ -160,3 +160,16 @@ def test_email_domain_used_as_website_domain():
     run(TODAY, deps(db, {"tavily": [Candidate("https://a.com/1", "Acme", "t")]},
                     route=lambda l, c, fs: Route("Email", "info@acme.com", "https://x")), CAPS)
     assert db.leads[0]["website_domain"] == "acme.com"
+
+
+def test_exa_is_skipped_without_a_key(monkeypatch):
+    from leadfinder.run import Caps
+    monkeypatch.delenv("EXA_API_KEY", raising=False)
+    assert Caps.from_env().exa == 0
+    monkeypatch.setenv("EXA_API_KEY", "  ")
+    assert Caps.from_env().exa == 0
+    monkeypatch.setenv("EXA_API_KEY", "synthetic")
+    assert Caps.from_env().exa == 25
+    monkeypatch.delenv("EXA_API_KEY")
+    from leadfinder.queries import todays_queries
+    assert todays_queries(date(2026, 12, 7), 18, 0) and all(q.provider == "tavily" for q in todays_queries(date(2026, 12, 7), 18, 0))
