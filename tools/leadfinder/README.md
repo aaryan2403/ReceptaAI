@@ -36,13 +36,16 @@ the leads back. If the ingest secret ever leaks, replace it (see below); nothing
 
 | Name | Value |
 |---|---|
-| `SUPABASE_URL` | `https://qkdsdaboxkysabnbjmej.supabase.co` |
 | `SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys → **Publishable key** (`sb_publishable_…`) |
 | `LEADFINDER_INGEST_SECRET` | the 64-character value you were given (never commit it) |
 | `TAVILY_API_KEY` | https://app.tavily.com (free: 1,000 credits/month) |
 | `EXA_API_KEY` | optional: leave it out to skip Exa (https://dashboard.exa.ai, one-time $10 credit) |
 | `GEMINI_API_KEY` | https://aistudio.google.com/apikey (free tier) |
 | `GROQ_API_KEY` | https://console.groq.com/keys (free tier, backup classifier) |
+
+The database address (`https://qkdsdaboxkysabnbjmej.supabase.co`) is written in the workflow
+itself, so no `SUPABASE_URL` secret is needed. Each run first checks the connection and the ingest
+secret and prints only whether they work.
 
 Then **Actions → Lead finder (daily) → Run workflow** once. After that it runs every day at
 10:17 UTC. A manual run also checks the four owner test cases against the real AI model.

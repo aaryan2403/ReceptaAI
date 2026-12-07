@@ -173,3 +173,11 @@ def test_exa_is_skipped_without_a_key(monkeypatch):
     monkeypatch.delenv("EXA_API_KEY")
     from leadfinder.queries import todays_queries
     assert todays_queries(date(2026, 12, 7), 18, 0) and all(q.provider == "tavily" for q in todays_queries(date(2026, 12, 7), 18, 0))
+
+
+def test_warning_summary_hides_lead_urls():
+    from leadfinder.run import safe_warning_summary
+    out = safe_warning_summary(["classify https://example.com/lead: boom", "classify https://x.y/z: boom",
+                                "settings: lf_ingest settings HTTP 403", "search: https://api.tavily.com/search HTTP 432"])
+    assert out == ["classify (x2)", "search: https://api.tavily.com/search HTTP 432", "settings: lf_ingest settings HTTP 403"]
+    assert not any("example.com" in line for line in out)

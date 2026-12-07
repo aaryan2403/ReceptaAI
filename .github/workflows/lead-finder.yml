@@ -16,6 +16,9 @@ jobs:
   find-leads:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # The main Recepta project. Not secret: the same address is in the website's public code.
+      SUPABASE_URL: https://qkdsdaboxkysabnbjmej.supabase.co
     defaults:
       run:
         working-directory: tools/leadfinder
@@ -25,22 +28,26 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Check database address
-        # Compares without printing the value: fails unless SUPABASE_URL is the main Recepta project.
+      - name: Check database connection
+        # Prints only an HTTP status and a plain explanation, never the key or the secret.
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
         run: |
-          if [ "${SUPABASE_URL%/}" = "https://qkdsdaboxkysabnbjmej.supabase.co" ]; then
-            echo "SUPABASE_URL points to the main Recepta project."
-          else
-            echo "::error::SUPABASE_URL does not point to https://qkdsdaboxkysabnbjmej.supabase.co"; exit 1
-          fi
+          body=$(jq -n --arg s "$LEADFINDER_INGEST_SECRET" '{p_secret: $s, p_action: "settings", p_payload: {}}')
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SUPABASE_URL/rest/v1/rpc/lf_ingest" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" -d "$body")
+          case "$code" in
+            200) echo "Connected to the main Recepta project; ingest secret accepted." ;;
+            401) echo "::error::HTTP 401: SUPABASE_PUBLISHABLE_KEY is not the main project's publishable key."; exit 1 ;;
+            403) echo "::error::HTTP 403: LEADFINDER_INGEST_SECRET does not match the hash saved in the database (or is under 32 characters)."; exit 1 ;;
+            *) echo "::error::Database check failed with HTTP $code."; exit 1 ;;
+          esac
       - name: Unit tests
         run: pytest -q -m "not llm"
       - name: Find leads
         # Logs print counts only; lead details go to the admin-only lf_runs/lf_leads tables.
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
