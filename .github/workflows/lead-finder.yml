@@ -31,6 +31,24 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - name: Check secrets are present
+        # Prints only "set" or "MISSING" for each secret, never a value.
+        env:
+          LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
+        run: |
+          missing=0
+          for name in LEADFINDER_INGEST_SECRET TAVILY_API_KEY GEMINI_API_KEY GROQ_API_KEY EXA_API_KEY; do
+            if [ -n "${!name}" ]; then echo "$name: set"; else echo "$name: MISSING"; fi
+          done
+          for name in LEADFINDER_INGEST_SECRET TAVILY_API_KEY; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set in this repository's Actions secrets."; missing=1; fi
+          done
+          if [ -z "$GEMINI_API_KEY" ] && [ -z "$GROQ_API_KEY" ]; then echo "::error::Set GEMINI_API_KEY or GROQ_API_KEY."; missing=1; fi
+          exit $missing
       - name: Check database connection
         # Prints only an HTTP status and a plain explanation, never the key or the secret.
         env:
