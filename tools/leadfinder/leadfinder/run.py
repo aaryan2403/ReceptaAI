@@ -195,7 +195,22 @@ def main() -> int:
     # Workflow logs can be public: print counts only. Details are stored in lf_runs (admin-only).
     log.info("searches=%s candidates=%s classified=%s new_leads=%s warnings=%s",
              st.searches_used, st.candidates, st.classified, st.new_leads, len(st.errors))
+    for line in safe_warning_summary(st.errors):
+        log.info("warning: %s", line)
     return 0
+
+
+# Warnings that mention a lead's URL are reduced to their category so public logs hold no lead details.
+_URL_WARNINGS = ("classify", "route", "insert")
+
+
+def safe_warning_summary(errors: list[str]) -> list[str]:
+    counts: dict[str, int] = {}
+    for e in errors:
+        cat = e.split(" ", 1)[0].rstrip(":")
+        text = cat if cat in _URL_WARNINGS else e[:160]
+        counts[text] = counts.get(text, 0) + 1
+    return [f"{t} (x{n})" if n > 1 else t for t, n in sorted(counts.items())]
 
 
 if __name__ == "__main__":

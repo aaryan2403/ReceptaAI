@@ -16,6 +16,12 @@ jobs:
   find-leads:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # The main Recepta project and its publishable key. Neither is secret: both are already in the
+      # website's public code. On their own they cannot read or write any table; the job's only access
+      # is lf_ingest, which also requires the LEADFINDER_INGEST_SECRET below.
+      SUPABASE_URL: https://qkdsdaboxkysabnbjmej.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_u3Bs7u6ldL7OsWU34p6Uog_IiNpXbJr
     defaults:
       run:
         working-directory: tools/leadfinder
@@ -25,23 +31,49 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Check database address
-        # Compares without printing the value: fails unless SUPABASE_URL is the main Recepta project.
+      - name: Check secrets are present
+        # Prints only "set" or "MISSING" for each secret, never a value.
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
         run: |
-          if [ "${SUPABASE_URL%/}" = "https://qkdsdaboxkysabnbjmej.supabase.co" ]; then
-            echo "SUPABASE_URL points to the main Recepta project."
-          else
-            echo "::error::SUPABASE_URL does not point to https://qkdsdaboxkysabnbjmej.supabase.co"; exit 1
-          fi
+          missing=0
+          for name in LEADFINDER_INGEST_SECRET TAVILY_API_KEY GEMINI_API_KEY GROQ_API_KEY EXA_API_KEY; do
+            if [ -n "${!name}" ]; then echo "$name: set"; else echo "$name: MISSING"; fi
+          done
+          for name in LEADFINDER_INGEST_SECRET TAVILY_API_KEY; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set in this repository's Actions secrets."; missing=1; fi
+          done
+          if [ -z "$GEMINI_API_KEY" ] && [ -z "$GROQ_API_KEY" ]; then echo "::error::Set GEMINI_API_KEY or GROQ_API_KEY."; missing=1; fi
+          exit $missing
+      - name: Check database connection
+        # Prints only an HTTP status and a plain explanation, never the key or the secret.
+        env:
+          LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
+        run: |
+          # Spaces or line breaks picked up when pasting the secret are ignored (the job does the same).
+          secret=$(printf '%s' "$LEADFINDER_INGEST_SECRET" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+          body=$(jq -n --arg s "$secret" '{p_secret: $s, p_action: "settings", p_payload: {}}')
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SUPABASE_URL/rest/v1/rpc/lf_ingest" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" -d "$body")
+          case "$code" in
+            200) echo "Connected to the main Recepta project; ingest secret accepted." ;;
+            401) echo "::error::HTTP 401: the main project rejected the publishable key in this workflow."; exit 1 ;;
+            403)
+              # Safe diagnostics only: length and the first 8 characters of the SHA-256 hash.
+              echo "Secret length: ${#secret} characters (must be 32 or more); raw length ${#LEADFINDER_INGEST_SECRET}."
+              echo "Hash starts with: $(printf '%s' "$secret" | sha256sum | cut -c1-8) (compare with the hash you saved in Supabase)."
+              echo "::error::HTTP 403: LEADFINDER_INGEST_SECRET does not match the hash saved in the database."; exit 1 ;;
+            *) echo "::error::Database check failed with HTTP $code."; exit 1 ;;
+          esac
       - name: Unit tests
         run: pytest -q -m "not llm"
       - name: Find leads
         # Logs print counts only; lead details go to the admin-only lf_runs/lf_leads tables.
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
           LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           EXA_API_KEY: ${{ secrets.EXA_API_KEY }}   # optional; Exa is skipped when this secret is not set
