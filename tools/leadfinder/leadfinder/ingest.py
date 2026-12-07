@@ -16,7 +16,7 @@ class IngestDB:
     def __init__(self, url: str | None = None, public_key: str | None = None, secret: str | None = None):
         self.url = (url or os.environ["SUPABASE_URL"]).rstrip("/") + "/rest/v1/rpc/lf_ingest"
         key = public_key or os.environ["SUPABASE_PUBLISHABLE_KEY"]
-        self.secret = secret or os.environ["LEADFINDER_INGEST_SECRET"]
+        self.secret = (secret or os.environ["LEADFINDER_INGEST_SECRET"]).strip()  # ignore pasted spaces/newlines
         headers = {"apikey": key, "Content-Type": "application/json"}
         if key.startswith("eyJ"):  # legacy anon JWT
             headers["Authorization"] = f"Bearer {key}"

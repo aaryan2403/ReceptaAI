@@ -36,13 +36,19 @@ jobs:
         env:
           LEADFINDER_INGEST_SECRET: ${{ secrets.LEADFINDER_INGEST_SECRET }}
         run: |
-          body=$(jq -n --arg s "$LEADFINDER_INGEST_SECRET" '{p_secret: $s, p_action: "settings", p_payload: {}}')
+          # Spaces or line breaks picked up when pasting the secret are ignored (the job does the same).
+          secret=$(printf '%s' "$LEADFINDER_INGEST_SECRET" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+          body=$(jq -n --arg s "$secret" '{p_secret: $s, p_action: "settings", p_payload: {}}')
           code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SUPABASE_URL/rest/v1/rpc/lf_ingest" \
             -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H "Content-Type: application/json" -d "$body")
           case "$code" in
             200) echo "Connected to the main Recepta project; ingest secret accepted." ;;
             401) echo "::error::HTTP 401: the main project rejected the publishable key in this workflow."; exit 1 ;;
-            403) echo "::error::HTTP 403: LEADFINDER_INGEST_SECRET does not match the hash saved in the database (or is under 32 characters)."; exit 1 ;;
+            403)
+              # Safe diagnostics only: length and the first 8 characters of the SHA-256 hash.
+              echo "Secret length: ${#secret} characters (must be 32 or more); raw length ${#LEADFINDER_INGEST_SECRET}."
+              echo "Hash starts with: $(printf '%s' "$secret" | sha256sum | cut -c1-8) (compare with the hash you saved in Supabase)."
+              echo "::error::HTTP 403: LEADFINDER_INGEST_SECRET does not match the hash saved in the database."; exit 1 ;;
             *) echo "::error::Database check failed with HTTP $code."; exit 1 ;;
           esac
       - name: Unit tests
