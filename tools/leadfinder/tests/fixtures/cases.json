@@ -1,0 +1,18 @@
+[
+  {"name": "brens", "expected": "PAIN",
+   "url": "https://www.upwork.com/freelance-jobs/apply/Part-time-Virtual-Receptionist-Electrical-Contractor_~01aa/",
+   "title": "Part-Time Virtual Receptionist for Electrical Contractor",
+   "text": "Brens Electric LLC is an electrical contractor based in Manchester, NH. We are looking for a part-time virtual receptionist to answer incoming customer calls, take messages, schedule service appointments and follow up on estimates. Must have a clear phone voice and be available weekdays 8am-5pm EST. Posted 2 weeks ago."},
+  {"name": "lalo", "expected": "PAIN",
+   "url": "https://www.indeed.com/viewjob?jk=lalo123",
+   "title": "Bilingual Phone Receptionist / Dispatcher - Lalo Plumbing",
+   "text": "Lalo Plumbing - Austin, TX. We're hiring a bilingual (English/Spanish) phone receptionist and dispatcher. You will answer high call volume from customers, book plumbing jobs, and dispatch technicians. Full-time, $17-$20/hr. Posted 10 days ago."},
+  {"name": "salon", "expected": "EXPLICIT",
+   "url": "https://www.upwork.com/freelance-jobs/apply/AI-Voice-Receptionist-for-Hair-Salon_~01bb/",
+   "title": "AI Voice Receptionist for Hair Salon",
+   "text": "We own a hair salon in Sacramento, California. We need someone to set up an AI voice receptionist that answers our phone, books appointments into our booking software, and answers questions about prices and hours. We miss calls when stylists are busy. Posted 5 days ago."},
+  {"name": "agency", "expected": "EXCLUDE",
+   "url": "https://www.upwork.com/freelance-jobs/apply/Cold-Caller-AI-Agency_~01cc/",
+   "title": "Cold Caller for AI Receptionist Agency",
+   "text": "We are an AI automation agency that sells AI receptionists to dental and HVAC businesses. Looking for experienced cold callers to call business owners and book demos for our AI voice agent. Commission per booked meeting. Posted 3 days ago."}
+]

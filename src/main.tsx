@@ -13,6 +13,7 @@ import Settings from './pages/Settings.tsx'
 import ResetPassword from './pages/ResetPassword.tsx'
 import Admin from './pages/Admin.tsx'
 import AdminOperationsPage from './pages/AdminOperationsPage.tsx'
+import AdminCompanyNumbers from './pages/AdminCompanyNumbers.tsx'
 import CustomerRequests from './pages/CustomerRequests.tsx'
 import AdminRequests from './pages/AdminRequests.tsx'
 import Demo from './pages/Demo.tsx'
@@ -175,6 +176,7 @@ createRoot(document.getElementById('root')!).render(
         />
 
         <Route path="/admin/operations" element={<AdminRoute><AdminOperationsPage /></AdminRoute>} />
+        <Route path="/admin/company-numbers" element={<AdminRoute><AdminCompanyNumbers /></AdminRoute>} />
 
       </Routes>
     </BrowserRouter>
