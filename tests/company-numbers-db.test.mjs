@@ -33,6 +33,7 @@ test.before(async () => {
     create schema recepta_private; grant usage on schema recepta_private to authenticated,service_role;
     grant usage on schema public to anon,authenticated,service_role;`)
   await db.exec(await readFile('supabase/migrations/20261207210000_recepta_company_numbers.sql', 'utf8'))
+  await db.exec(await readFile('supabase/migrations/20261208030000_called_numbers_bulk_delete.sql', 'utf8'))
   await db.query('insert into recepta_private.company_numbers_admins(user_id) values ($1)', [ADMIN])
   await db.query('insert into recepta_private.lf_ingest_keys(key_hash,label) values ($1,$2)',
     [createHash('sha256').update(SECRET).digest('hex'), 'test'])
@@ -160,5 +161,43 @@ test('settings: admin can switch Exa but cannot fake spend', async () => {
   await db.query('update lf_settings set exa_enabled=true')
   assert.equal((await db.query('select exa_enabled from lf_settings')).rows[0].exa_enabled, true)
   await assert.rejects(db.query('update lf_settings set exa_spent_usd=0'), /permission denied/)
+  await as(null)
+})
+
+test('bulk delete and replace list never remove do-not-call numbers, and are admin only', async () => {
+  await as(null)
+  await db.exec('delete from public.called_numbers where not do_not_call')
+  await as('authenticated', ADMIN)
+  await db.query('select public.cn_import_called_numbers($1)', [JSON.stringify([
+    { phone: '416-555-0301' }, { phone: '416-555-0302' }, { phone: '416-555-0303', outcome: 'Do not call' }])])
+  const ids = (await db.query("select id from public.called_numbers where phone_e164 in ('+14165550301','+14165550302','+14165550303')")).rows.map(r => r.id)
+  const dncBefore = Number((await db.query('select count(*) n from public.called_numbers where do_not_call')).rows[0].n)
+
+  await as('authenticated', CLIENT)
+  await assert.rejects(db.query('select public.cn_delete_called_numbers($1)', [ids]), /Admin access required/)
+  await assert.rejects(db.query('select public.cn_replace_called_numbers($1)', ['[]']), /Admin access required/)
+  await as('anon')
+  await assert.rejects(db.query('select public.cn_delete_called_numbers($1)', [ids]), /permission denied/)
+
+  await as('authenticated', ADMIN)
+  const del = (await db.query('select public.cn_delete_called_numbers($1) r', [ids])).rows[0].r
+  assert.deepEqual(del, { deleted: 2, kept_do_not_call: 1 })
+  assert.deepEqual((await db.query("select phone_e164, do_not_call from public.called_numbers where id = any($1)", [ids])).rows,
+    [{ phone_e164: '+14165550303', do_not_call: true }])
+
+  await db.query('select public.cn_import_called_numbers($1)', [JSON.stringify([{ phone: '416-555-0310' }, { phone: '416-555-0311' }])])
+  const rep = (await db.query('select public.cn_replace_called_numbers($1) r', [JSON.stringify([
+    { phone: '(905) 555-0401', name: 'New A' }, { phone: '905.555.0402' }, { phone: 'bad' }, { phone: '416-555-0303', outcome: 'interested' }])])).rows[0].r
+  assert.equal(rep.deleted, 2)
+  assert.equal(rep.kept_do_not_call, dncBefore)
+  assert.equal(rep.added, 2); assert.equal(rep.updated, 1); assert.equal(rep.invalid, 1)
+  const left = (await db.query('select phone_e164, status, do_not_call from public.called_numbers order by phone_e164')).rows
+  assert.equal(left.filter(r => !r.do_not_call).map(r => r.phone_e164).join(','), '+19055550401,+19055550402')
+  assert.ok(left.some(r => r.phone_e164 === '+14165550303' && r.do_not_call && r.status === 'Do not call'), 'DNC kept and still DNC')
+
+  // All or nothing: a failing import leaves the old list in place.
+  const before = Number((await db.query('select count(*) n from public.called_numbers')).rows[0].n)
+  await assert.rejects(db.query('select public.cn_replace_called_numbers($1)', [JSON.stringify(Array.from({ length: 20001 }, () => ({ phone: '4165550000' })))]), /20,000/)
+  assert.equal(Number((await db.query('select count(*) n from public.called_numbers')).rows[0].n), before)
   await as(null)
 })
