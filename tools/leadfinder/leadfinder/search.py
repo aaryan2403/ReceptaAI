@@ -33,7 +33,7 @@ class Query:
 
 
 def _key(name: str) -> str:
-    k = os.getenv(name)
+    k = (os.getenv(name) or "").strip()  # ignore spaces/line breaks pasted into the secret
     if not k:
         raise SearchError(f"{name} not set")
     return k

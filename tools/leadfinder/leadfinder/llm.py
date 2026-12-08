@@ -40,8 +40,8 @@ _disabled: set[str] = set()
 
 def complete(prompt: str) -> str:
     """Try each configured provider; a provider that hits its quota (429) is disabled for the run."""
-    providers = [("gemini", _gemini, os.getenv("GEMINI_API_KEY")),
-                 ("groq", _groq, os.getenv("GROQ_API_KEY"))]
+    providers = [("gemini", _gemini, (os.getenv("GEMINI_API_KEY") or "").strip()),
+                 ("groq", _groq, (os.getenv("GROQ_API_KEY") or "").strip())]
     errors = []
     for name, fn, key in providers:
         if not key or name in _disabled:

@@ -90,3 +90,9 @@ def test_exa_reported_cost_is_tracked():
     respx.post("https://api.exa.ai/search").mock(return_value=httpx.Response(200, json={"results": [], "costDollars": {"total": 0.007}}))
     exa_search(Query("x"), SINCE)
     assert search.exa_spent["usd"] == pytest.approx(0.007)
+
+
+def test_api_keys_ignore_pasted_whitespace(monkeypatch):
+    from leadfinder.search import _key
+    monkeypatch.setenv("TAVILY_API_KEY", "  tvly-abc123\n")
+    assert _key("TAVILY_API_KEY") == "tvly-abc123"
