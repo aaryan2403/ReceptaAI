@@ -71,6 +71,15 @@
 .cnPreview p { font-size: 12px; color: rgba(235, 244, 238, 0.7); }
 .cnPreviewActions { display: flex; gap: 8px; margin: 12px 0 8px; }
 .cnMore { margin-top: 12px; }
+/* Bulk delete / replace list */
+.cnCheckCol { width: 28px; }
+.cnTable input[type='checkbox'] { width: 15px; height: 15px; accent-color: #00e676; cursor: pointer; }
+.cnTable tr.cnSelected td { background: rgba(0, 230, 118, 0.05); }
+.cnDanger:not(:disabled) { color: #ff8a80; border-color: rgba(255, 138, 128, 0.4); }
+.adminPanel .btn.cnDangerSolid, .adminPanel .btn.cnDangerSolid:hover { background: #ff8a80; color: #1a0503; border-color: #ff8a80; }
+.cnMode { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 0; font-size: 12px; color: rgba(235, 244, 238, 0.8); }
+.cnMode label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.cnMode input { accent-color: #00e676; }
 @media (max-width: 700px) {
   .cnExa { align-items: flex-start; text-align: left; }
   .cnSegment { width: 100%; overflow-x: auto; }

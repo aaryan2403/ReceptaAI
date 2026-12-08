@@ -29,6 +29,8 @@ type Tab = 'leads' | 'generate' | 'called'
 
 const GOOGLE_LOGO = 'https://developers.google.com/static/maps/documentation/images/google_on_non_white.png'
 const shortDate = (iso: string | null | undefined) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' }) : '')
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+const keptNote = (n: number) => (n ? ` ${plural(n, 'Do not call number')} kept.` : '')
 const errorText = (e: unknown, fallback: string) => (e instanceof Error ? e.message : (e as { message?: string })?.message) || fallback
 
 async function placesRequest(body: Record<string, unknown>) {
@@ -389,6 +391,8 @@ function CalledNumbers({ rows, reload, setError, setNotice }: { rows: CalledRow[
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [limit, setLimit] = useState(200)
+  const [mode, setMode] = useState<'add' | 'replace'>('add')
+  const [selected, setSelected] = useState<Set<number>>(new Set())
 
   const readFile = async (file: File) => {
     setError(''); setNotice(''); setPreview(null)
@@ -402,12 +406,13 @@ function CalledNumbers({ rows, reload, setError, setNotice }: { rows: CalledRow[
       else throw new Error('Choose a .csv or .xlsx file. For an old .xls file, save it as .xlsx first.')
       const result = mapImportTable(table)
       if (result.error) throw new Error(result.error)
-      setPreview({ ...result, file: file.name })
+      setPreview({ ...result, file: file.name }); setMode('add')
     } catch (e) { setError(errorText(e, 'Could not read that file.')) }
   }
 
   const runImport = async () => {
     if (!preview) return
+    if (mode === 'replace') { await runReplace(); return }
     setBusy(true)
     const total = { added: 0, updated: 0, invalid: 0, duplicates_in_file: 0 }
     try {
@@ -423,6 +428,40 @@ function CalledNumbers({ rows, reload, setError, setNotice }: { rows: CalledRow[
     setBusy(false)
   }
 
+  const runReplace = async () => {
+    if (!preview) return
+    if (preview.rows.length > 20000) { setError('Replace list works with up to 20,000 rows at a time. Split the file, replace with the first part, then add the rest.'); return }
+    const removable = rows.length - dncCount
+    const kept = dncCount ? ` ${plural(dncCount, 'Do not call number')} will be kept.` : ''
+    if (!window.confirm(`Replace the list? This removes ${plural(removable, 'current number')} and imports ${plural(preview.valid, 'number')} from ${preview.file}.${kept} This can't be undone.`)) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const { data, error } = await supabase.rpc('cn_replace_called_numbers', { p_rows: preview.rows })
+      if (error) throw error
+      setPreview(null); setSelected(new Set())
+      setNotice(`List replaced: removed ${plural(Number(data?.deleted ?? 0), 'number')}, imported ${Number(data?.added ?? 0)} new${Number(data?.updated) ? ` (${data.updated} matched a kept Do not call number)` : ''}, ${Number(data?.invalid ?? 0)} skipped as invalid.${keptNote(Number(data?.kept_do_not_call ?? 0))}`)
+      await reload()
+    } catch (e) { setError(errorText(e, 'Replace failed. Nothing was changed.')) }
+    setBusy(false)
+  }
+
+  const deleteSelected = async () => {
+    const ids = [...selected]
+    const keptCount = rows.filter(r => selected.has(r.id) && r.do_not_call).length
+    const deletable = ids.length - keptCount
+    if (!deletable) { setNotice(`Nothing to delete. ${plural(keptCount, 'Do not call number')} can't be deleted (CRTC).`); return }
+    if (!window.confirm(`Delete ${plural(deletable, 'number')}? This can't be undone.${keptCount ? ` ${plural(keptCount, 'Do not call number')} will be kept.` : ''}`)) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const { data, error } = await supabase.rpc('cn_delete_called_numbers', { p_ids: ids })
+      if (error) throw error
+      setSelected(new Set())
+      setNotice(`Deleted ${plural(Number(data?.deleted ?? 0), 'number')}.${keptNote(Number(data?.kept_do_not_call ?? 0))}`)
+      await reload()
+    } catch (e) { setError(errorText(e, 'Delete failed. Nothing was deleted.')) }
+    setBusy(false)
+  }
+
   const setRowStatus = async (row: CalledRow, next: string) => {
     const { error } = await supabase.rpc('cn_set_status', { p_target: 'number', p_id: String(row.id), p_status: next })
     if (error) setError(errorText(error, 'Could not save the status.'))
@@ -434,7 +473,10 @@ function CalledNumbers({ rows, reload, setError, setNotice }: { rows: CalledRow[
     return rows.filter(r => (!status || r.status === status) && (!q || (r.business_name ?? '').toLowerCase().includes(q)
       || (digits.length >= 3 && (r.phone_e164 ?? '').includes(digits)) || (r.website_domain ?? '').includes(q)))
   }, [rows, search, status])
-  const dnc = rows.filter(r => r.do_not_call).length
+  const dncCount = rows.filter(r => r.do_not_call).length
+  const allSelected = filtered.length > 0 && filtered.every(r => selected.has(r.id))
+  const toggle = (id: number) => setSelected(prev => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(filtered.map(r => r.id)))
 
   const exportRows = () => download(`recepta-called-numbers-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(filtered.map(r => ({
     ...r, phone: formatPhone(r.phone_e164), do_not_call: r.do_not_call ? 'yes' : '', dnc_requested_at: r.dnc_requested_at?.slice(0, 10) ?? '',
@@ -447,23 +489,30 @@ function CalledNumbers({ rows, reload, setError, setNotice }: { rows: CalledRow[
         <h2>Everyone you have already called</h2>
         <p>Any number here is hidden from hot leads and Google results (matched by phone, or by website when there is no phone). Do not call is permanent and dated, as CRTC rules require you to keep honouring it.</p>
       </div>
-      <div className="cnStats"><span><strong>{rows.length}</strong> numbers</span><span><strong>{dnc}</strong> do not call</span></div>
+      <div className="cnStats"><span><strong>{rows.length}</strong> numbers</span><span><strong>{dncCount}</strong> do not call</span></div>
     </div>
     <div className="cnFilters">
       <label className="cnUpload">Import called numbers
         <input type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void readFile(f) }} />
       </label>
-      <input value={search} onChange={e => { setSearch(e.target.value); setLimit(200) }} placeholder="Search name, phone or website" aria-label="Search called numbers" />
-      <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status filter"><option value="">All statuses</option>{CALL_STATUSES.filter(s => s !== 'New').map(s => <option key={s} value={s}>{s}</option>)}</select>
+      <input value={search} onChange={e => { setSearch(e.target.value); setLimit(200); setSelected(new Set()) }} placeholder="Search name, phone or website" aria-label="Search called numbers" />
+      <select value={status} onChange={e => { setStatus(e.target.value); setSelected(new Set()) }} aria-label="Status filter"><option value="">All statuses</option>{CALL_STATUSES.filter(s => s !== 'New').map(s => <option key={s} value={s}>{s}</option>)}</select>
       <button type="button" className="btn btnOutline" onClick={exportRows} disabled={!filtered.length}>Export CSV</button>
+      <button type="button" className="btn btnOutline cnDanger" onClick={() => void deleteSelected()} disabled={busy || !selected.size}>
+        Delete selected{selected.size ? ` (${selected.size})` : ''}
+      </button>
     </div>
     {preview && <div className="cnPreview">
       <strong>{preview.file}</strong>
-      <p>{preview.valid} valid phone numbers{preview.invalid ? `, ${preview.invalid} rows without a valid number will be skipped` : ''}. Columns used: {Object.entries(preview.columns).map(([k, v]) => `${k} → “${v}”`).join(', ')}.</p>
+      <p>{preview.valid} valid phone numbers{preview.invalid ? `, ${plural(preview.invalid, "row")} without a valid number will be skipped` : ''}. Columns used: {Object.entries(preview.columns).map(([k, v]) => `${k} → “${v}”`).join(', ')}.</p>
       <table className="cnTable"><thead><tr><th>Phone</th><th>Name</th><th>Outcome</th><th>Date</th><th>Website</th></tr></thead>
         <tbody>{preview.rows.slice(0, 5).map((r, i) => <tr key={i}><td>{r.phone}</td><td>{r.name}</td><td>{r.outcome}</td><td>{r.date}</td><td>{r.website}</td></tr>)}</tbody></table>
+      <div className="cnMode" role="radiogroup" aria-label="Import mode">
+        <label><input type="radio" name="cn-import-mode" checked={mode === 'add'} onChange={() => setMode('add')} /> Add to list</label>
+        <label><input type="radio" name="cn-import-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} /> Replace list <small>(removes all {rows.length - dncCount} current numbers first; Do not call numbers are always kept)</small></label>
+      </div>
       <div className="cnPreviewActions">
-        <button type="button" className="btn" disabled={busy || !preview.valid} onClick={() => void runImport()}>{busy ? 'Importing…' : `Import ${preview.valid} numbers`}</button>
+        <button type="button" className={`btn${mode === 'replace' ? ' cnDangerSolid' : ''}`} disabled={busy || !preview.valid} onClick={() => void runImport()}>{busy ? (mode === 'replace' ? 'Replacing…' : 'Importing…') : mode === 'replace' ? `Replace list with ${preview.valid} numbers` : `Import ${preview.valid} numbers`}</button>
         <button type="button" className="btn btnOutline" disabled={busy} onClick={() => setPreview(null)}>Cancel</button>
       </div>
       <small>Outcomes like “do not call”, “demo”, “not interested” or “call back” set the matching status. Anything else is saved as Called.</small>
@@ -471,8 +520,11 @@ function CalledNumbers({ rows, reload, setError, setNotice }: { rows: CalledRow[
     {!rows.length ? <p className="cnEmpty">No called numbers yet. Import your call history to hide those businesses everywhere.</p> : <>
       <div className="cnTableWrap">
         <table className="cnTable">
-          <thead><tr><th>Phone</th><th>Business</th><th>Status</th><th>Outcome</th><th>Last called</th><th>Source</th></tr></thead>
-          <tbody>{filtered.slice(0, limit).map(r => <tr key={r.id}>
+          <thead><tr>
+            <th className="cnCheckCol"><input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label={`Select all ${filtered.length} numbers`} title={`Select all ${filtered.length}`} /></th>
+            <th>Phone</th><th>Business</th><th>Status</th><th>Outcome</th><th>Last called</th><th>Source</th></tr></thead>
+          <tbody>{filtered.slice(0, limit).map(r => <tr key={r.id} className={selected.has(r.id) ? 'cnSelected' : undefined}>
+            <td className="cnCheckCol"><input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${formatPhone(r.phone_e164) || r.website_domain || 'number'}`} /></td>
             <td>{r.phone_e164 ? formatPhone(r.phone_e164) : <span className="cnMuted">{r.website_domain}</span>}</td>
             <td>{r.business_name}<small>{r.phone_e164 ? r.website_domain : ''}</small></td>
             <td><StatusSelect value={r.status} options={CALL_STATUSES.filter(s => s !== 'New')} onChange={s => void setRowStatus(r, s)} />
@@ -483,6 +535,7 @@ function CalledNumbers({ rows, reload, setError, setNotice }: { rows: CalledRow[
           </tr>)}</tbody>
         </table>
       </div>
+      {selected.size > 0 && <p className="cnHidden">{plural(selected.size, 'number')} selected{allSelected && filtered.length > limit ? ' (including ones not shown below)' : ''}.</p>}
       {filtered.length > limit && <button type="button" className="btn btnOutline cnMore" onClick={() => setLimit(l => l + 200)}>Show more ({filtered.length - limit} left)</button>}
     </>}
   </section>
