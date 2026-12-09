@@ -313,7 +313,8 @@ const CANCEL = /\b(never ?mind|forget (it|that)|cancel that|don't worry about it
 // Callers ask "how fast" or "how soon" where the FAQ says "how long"; hyphens vary ("cut-off", "cutoff").
 const FAQ_SYNONYMS: Record<string, string> = { fast: 'long', quick: 'long', quickly: 'long', soon: 'long', cutoff: 'cut' }
 const faqTerms = (value: string) => {
-  const words = tokens(value.replace(/-/g, ' ')).map(word => FAQ_SYNONYMS[word] ?? word)
+  const joined = value.replace(/-/g, ' ').replace(/\b(pick|drop|check|sign|log|set|back) (up|off|in|out)\b/gi, '$1$2')
+  const words = tokens(joined).map(word => FAQ_SYNONYMS[word] ?? word)
   return [...new Set(words.filter(word => !STOPWORDS.has(word) && word !== 'off'))]
 }
 export const faqFor = (agent: ExperienceAgent, text: string) => {

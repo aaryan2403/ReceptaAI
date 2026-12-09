@@ -364,3 +364,10 @@ test('a grounded answer must keep the fact\'s numbers', () => {
   const fine = 'Unworn items with tags can be refunded within 30 days, and gently used items within 60 days for store credit.'
   assert.equal(d.finaliseReply(plan, fine), fine)
 })
+
+test('two-word forms match one-word FAQ terms (pick up / pickup)', () => {
+  const heard = converse('logistics', ['What does the cutoff first same day pick up?'])
+  assert.match(heard.last.grounding ?? '', /11:00 AM/)
+  assert.equal(heard.state.activeActionId, null)
+  assert.ok(converse('logistics', ['I need to book a pallet pick up']).state.activeActionId)
+})
