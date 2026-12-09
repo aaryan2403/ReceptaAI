@@ -343,3 +343,16 @@ test('a wrong side-question answer falls back to the fact plus the task question
   const { last } = converse('education', ['what is the status of my application', 'Is there student housing?'])
   assert.equal(d.finaliseReply(last, 'Yes, I found it. You can apply on our website.'), last.safeReply)
 })
+
+test('FAQ matching tolerates timing words, hyphens, and beats a lookup without a number', () => {
+  assert.match(converse('customer-support', ['How fast do I get the refund?']).last.grounding ?? '', /5 business days/)
+  const cutoff = converse('logistics', ['What is the cutoff for same day pickup?'])
+  assert.match(cutoff.last.grounding ?? '', /11:00 AM/)
+  assert.equal(cutoff.state.activeActionId, null)
+  const deadline = converse('education', ['When is the application deadline?'])
+  assert.match(deadline.last.grounding ?? '', /February 1/)
+  assert.equal(deadline.state.activeActionId, null)
+  // A record number still runs the lookup.
+  const id = agents.education.knowledge.records[0].id
+  assert.ok(converse('education', [`what is the status of application ${id}?`]).last.completed)
+})

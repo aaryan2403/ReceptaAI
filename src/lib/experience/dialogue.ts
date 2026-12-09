@@ -310,11 +310,17 @@ const extractSlot = (agent: ExperienceAgent, state: DialogueState, action: Exper
 const CANCEL = /\b(never ?mind|forget (it|that)|cancel that|don't worry about it|no thanks|scratch that)\b/
 
 // The FAQ a caller's question matches: at least half of the FAQ question's key words.
+// Callers ask "how fast" or "how soon" where the FAQ says "how long"; hyphens vary ("cut-off", "cutoff").
+const FAQ_SYNONYMS: Record<string, string> = { fast: 'long', quick: 'long', quickly: 'long', soon: 'long', cutoff: 'cut' }
+const faqTerms = (value: string) => {
+  const words = tokens(value.replace(/-/g, ' ')).map(word => FAQ_SYNONYMS[word] ?? word)
+  return [...new Set(words.filter(word => !STOPWORDS.has(word) && word !== 'off'))]
+}
 export const faqFor = (agent: ExperienceAgent, text: string) => {
-  const asked = new Set(tokens(text))
+  const asked = new Set(faqTerms(text))
   let best: { faq: ExperienceAgent['knowledge']['faqs'][number]; ratio: number; hits: number } | null = null
   for (const faq of agent.knowledge.faqs) {
-    const terms = [...new Set(tokens(faq.q).filter(term => !STOPWORDS.has(term)))]
+    const terms = faqTerms(faq.q)
     if (!terms.length) continue
     const hits = terms.filter(term => asked.has(term)).length
     const ratio = hits / terms.length
@@ -430,9 +436,14 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
       action = null
     } else {
       // A plain question that an FAQ answers is answered, not turned into a task ("How long do refunds take?").
-      // Quotes and lookups are answers themselves, so they still run.
+      // Quotes are answers themselves, and a lookup with a record number is what the caller wants, so those still run.
       const found = safety === 'restricted' ? null : detectAction(agent, text)
-      const detected = found && found.kind !== 'quote' && found.kind !== 'lookup' && isPlainQuestion(text) && faqFor(agent, text) ? null : found
+      const exempt = found?.kind === 'quote' || (found?.kind === 'lookup' && digitRuns(text).length > 0)
+      const faq = found && !exempt && isPlainQuestion(text) ? faqFor(agent, text) : null
+      // The task still wins when the caller used one of its words that the FAQ is not about ("status of my application").
+      const faqWords = new Set(faq ? faqTerms(faq.q) : [])
+      const taskWord = !!found && found.triggers.some(trigger => containsPhrase(hay, trigger) && faqTerms(trigger).some(word => !faqWords.has(word)))
+      const detected = faq && !taskWord ? null : found
       if (detected && (!action || (detected.id !== action.id && !actionProgress(agent, state, action, text)))) {
         action = detected
         isTrigger = true
