@@ -76,7 +76,7 @@ test('token request is single-use, short-lived and locks model, voice and prompt
   const req = g.buildTokenRequest({ model: 'gemini-3.8-live', voice: 'Kore', now })
   assert.equal(req.uses, 1)
   assert.equal(req.newSessionExpireTime, '2026-12-09T12:01:00.000Z')
-  assert.equal(req.expireTime, '2026-12-09T12:04:00.000Z')
+  assert.equal(req.expireTime, '2026-12-09T12:02:00.000Z')
   const setup = req.bidiGenerateContentSetup
   assert.equal(setup.model, 'models/gemini-3.8-live')
   assert.deepEqual(setup.generationConfig.responseModalities, ['AUDIO'])

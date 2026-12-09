@@ -11,7 +11,7 @@ production receptionist, the AI Experience Centre, calls and billing. It downloa
 - Browser: `src/lib/geminiLive/` takes microphone audio through an AudioWorklet (ScriptProcessor fallback), resamples
   it to 16 kHz PCM and sends it over a WebSocket to Google. It plays 24 kHz PCM back gaplessly, stops playback when
   Gemini reports an interruption and shows transcripts.
-- Limits: 3 minutes per session. Models offered are those with a "Free of charge" free tier: `gemini-3.8-live`
+- Limits: 60 seconds per session (the page ends the call; the token itself stops working 2 minutes after it is issued). Models offered are those with a "Free of charge" free tier: `gemini-3.8-live`
   (default), `gemini-2.5-flash-native-audio-latest` and `gemini-3.1-flash-live-preview`.
 
 ## Cost: C$0

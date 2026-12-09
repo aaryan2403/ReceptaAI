@@ -28,7 +28,7 @@ const t0 = performance.now()
 const at = s => new Date(Date.now() + s * 1000).toISOString()
 const tokenRes = await fetch(`${API}/v1beta/auth_tokens`, {
   method: 'POST', headers,
-  body: JSON.stringify({ uses: 1, newSessionExpireTime: at(60), expireTime: at(240), bidiGenerateContentSetup: {
+  body: JSON.stringify({ uses: 1, newSessionExpireTime: at(60), expireTime: at(120), bidiGenerateContentSetup: {
     model: `models/${MODEL}`,
     generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } } },
     systemInstruction: { parts: [{ text: 'You are a friendly receptionist for Maple Ridge Plumbing, a fictional plumber in Toronto. Hours: weekdays 8 to 6. Answer in one or two short sentences.' }] },

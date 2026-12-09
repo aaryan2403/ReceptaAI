@@ -92,7 +92,7 @@ export default function AdminGeminiLive() {
           <span className="adminEyebrow">PRIVATE PROTOTYPE · ADMIN ONLY</span>
           <h1>Gemini Live voice</h1>
           <p>Speech-to-speech with Google Gemini Live on the free tier. Fictional business (Maple Ridge Plumbing),
-            3-minute cap per session, nothing is stored. Not visible to customers.</p>
+            60-second cap per session, nothing is stored. Not visible to customers.</p>
         </div>
       </header>
 

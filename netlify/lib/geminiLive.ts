@@ -12,7 +12,7 @@ export type LiveModel = typeof LIVE_MODELS[number]
 export type LiveVoice = typeof LIVE_VOICES[number]
 
 // Hard cap per prototype session, to keep well inside the free-tier daily limits.
-export const MAX_SESSION_SECONDS = 180
+export const MAX_SESSION_SECONDS = 60
 
 // A fictional business only. The prompt lives on the server and is locked into the token, so the token cannot be
 // reused as a general-purpose chat with Gemini.
