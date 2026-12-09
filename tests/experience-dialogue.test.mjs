@@ -371,3 +371,10 @@ test('two-word forms match one-word FAQ terms (pick up / pickup)', () => {
   assert.equal(heard.state.activeActionId, null)
   assert.ok(converse('logistics', ['I need to book a pallet pick up']).state.activeActionId)
 })
+
+test('a grounded answer may not add a different day relation', () => {
+  const plan = converse('logistics', ['What is the cutoff for same day pickup?']).last
+  assert.equal(d.finaliseReply(plan, 'The cutoff for same-day pickup is 11:00 AM the day prior.'), plan.grounding)
+  const fine = 'Book before 11:00 AM and we can do a same-day pickup in the GTA.'
+  assert.equal(d.finaliseReply(plan, fine), fine)
+})

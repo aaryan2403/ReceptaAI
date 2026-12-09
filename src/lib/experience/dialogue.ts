@@ -715,10 +715,13 @@ const changesNumbers = (reply: string, fact: string) => {
   const inReply = numbers(reply)
   return !inReply.some(n => inFact.includes(n)) || inReply.some(n => !inFact.includes(n))
 }
+// Day relations the reply may not add when the fact does not say them ("11:00 AM the day prior").
+const DAY_RELATIONS = ['prior', 'previous', 'yesterday', 'tomorrow', 'next', 'weekly', 'monthly', 'weekend', 'weekends']
 const dropsQualifier = (reply: string, fact: string) => {
   const words = (text: string) => new Set(text.toLowerCase().match(/[a-z]+/g) ?? [])
   const inFact = words(fact), inReply = words(reply)
   return QUALIFIERS.some(word => inFact.has(word) && !inReply.has(word))
+    || DAY_RELATIONS.some(word => inReply.has(word) && !inFact.has(word))
 }
 
 const agreesWith = (reply: string, fact: string) => {
