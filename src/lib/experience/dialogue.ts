@@ -706,6 +706,14 @@ export const splitSentences = (text: string) =>
 
 // Words that change what a fact means ("waived with a $3,000 balance"); a reply must not drop them.
 const QUALIFIERS = ['waived', 'not', 'no', 'never', 'only', 'except', 'excluding', 'unless', 'free', 'without']
+// A fact with numbers ("30 days", "$4.95") must keep at least one of them, and add no new ones.
+const changesNumbers = (reply: string, fact: string) => {
+  const numbers = (text: string) => (wordsToDigits(text.toLowerCase()).match(/\d+(?:[.,:]\d+)*/g) ?? []).map(n => n.replace(/,/g, ''))
+  const inFact = numbers(fact)
+  if (!inFact.length) return false
+  const inReply = numbers(reply)
+  return !inReply.some(n => inFact.includes(n)) || inReply.some(n => !inFact.includes(n))
+}
 const dropsQualifier = (reply: string, fact: string) => {
   const words = (text: string) => new Set(text.toLowerCase().match(/[a-z]+/g) ?? [])
   const inFact = words(fact), inReply = words(reply)
@@ -768,7 +776,7 @@ export const finaliseReply = (plan: TurnPlan, modelText: string) => {
       reply = sentences.join(' ')
     }
   }
-  if (plan.grounding && (!agreesWith(reply, plan.grounding) || dropsQualifier(reply, plan.grounding))) {
+  if (plan.grounding && (!agreesWith(reply, plan.grounding) || dropsQualifier(reply, plan.grounding) || changesNumbers(reply, plan.grounding))) {
     // The safe reply starts with the same fact and may add the next task question.
     reply = plan.safeReply.startsWith(plan.grounding) ? plan.safeReply : plan.grounding
   }

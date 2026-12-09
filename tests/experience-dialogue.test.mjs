@@ -356,3 +356,11 @@ test('FAQ matching tolerates timing words, hyphens, and beats a lookup without a
   const id = agents.education.knowledge.records[0].id
   assert.ok(converse('education', [`what is the status of application ${id}?`]).last.completed)
 })
+
+test('a grounded answer must keep the fact\'s numbers', () => {
+  const plan = converse('retail', ['Tell me your return policy.']).last
+  const wrong = 'My return policy states that unsold items must have tags attached. Returns without tags get a full refund within three months of receipt.'
+  assert.equal(d.finaliseReply(plan, wrong), plan.grounding)
+  const fine = 'Unworn items with tags can be refunded within 30 days, and gently used items within 60 days for store credit.'
+  assert.equal(d.finaliseReply(plan, fine), fine)
+})
