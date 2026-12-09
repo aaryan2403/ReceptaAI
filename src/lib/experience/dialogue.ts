@@ -401,6 +401,7 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
   let grounding: string | null = null
   let safeReply = "I'm sorry, I don't have that detail in front of me. I can have a team member follow up with you."
   let taskTurn = false
+  let sideQuestion = false
   const g = agent.guardrails
 
   const service = matchService(agent, text)
@@ -443,6 +444,17 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
         const serviceSlot = detected.slots.find(slot => slot.type === 'service')
         if (serviceSlot && !service && state.lastService) state.slots[serviceSlot.key] = state.lastService
       }
+    }
+
+    // A side question mid-task ("Is there student housing?") is answered; the task waits for the next turn.
+    const side = action && !isTrigger && isPlainQuestion(text) && !actionProgress(agent, state, action, text) ? faqFor(agent, text) : null
+    if (action && side) {
+      const pending = action.slots.find(slot => slot.key === state.pendingSlot) ?? missingSlots(action, state.slots)[0]
+      sideQuestion = true
+      grounding = side.a
+      safeReply = `${side.a}${pending ? ` ${askFor(pending)}` : ''}`
+      notes.push(`The caller asked a side question during ${action.label} (demo). Answer it: ${side.a}${pending ? ` Then ask again: ${pending.ask}` : ''}`)
+      action = null
     }
 
     if (action) {
@@ -525,10 +537,10 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
     const facts = completed || (taskTurn && state.pendingSlot) ? [] : retrieve(agent, text)
     if (facts.length) {
       notes.push(`Relevant info: ${facts.join(' | ')}`)
-      if (!taskTurn && !safety) safeReply = facts[0].replace(/^Q: .*? A: /, '').replace(/^Policy: /, '')
+      if (!taskTurn && !safety && !sideQuestion) safeReply = facts[0].replace(/^Q: .*? A: /, '').replace(/^Policy: /, '')
     }
     // A clear FAQ or hours question has one right answer: the reply must agree with it (checked in finaliseReply).
-    if (!taskTurn && !safety && !action) {
+    if (!taskTurn && !safety && !action && !sideQuestion) {
       const faq = faqFor(agent, text)
       if (faq) {
         grounding = faq.a
@@ -557,7 +569,7 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
   const messages: ChatMessage[] = [{ role: 'system', content: buildSystemPrompt(agent) }, ...history, { role: 'user', content: userContent }]
   const allowedText = [messages[0].content, ...history.map(m => m.content), userContent].join(' ')
   return { messages, notes, safety, completed, mustInclude, unavailable, askPattern, picked, fallbackReply, deterministicReply, safeReply, allowedText, grounding, persona: personaName(agent),
-    asking: !!state.pendingSlot && !completed && safety === null && deterministicReply === null }
+    asking: !!state.pendingSlot && !sideQuestion && !completed && safety === null && deterministicReply === null }
 }
 
 const joinList = (items: string[]) => items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`
@@ -745,7 +757,10 @@ export const finaliseReply = (plan: TurnPlan, modelText: string) => {
       reply = sentences.join(' ')
     }
   }
-  if (plan.grounding && (!agreesWith(reply, plan.grounding) || dropsQualifier(reply, plan.grounding))) reply = plan.grounding
+  if (plan.grounding && (!agreesWith(reply, plan.grounding) || dropsQualifier(reply, plan.grounding))) {
+    // The safe reply starts with the same fact and may add the next task question.
+    reply = plan.safeReply.startsWith(plan.grounding) ? plan.safeReply : plan.grounding
+  }
   if (plan.completed?.kind === 'booking') {
     // A confirmation must name the booked day, not a different one ("today" for a "Tomorrow" slot).
     const booked = new Set((plan.completed.summary.match(DAY_WORD) ?? []).map(day => day.toLowerCase()))

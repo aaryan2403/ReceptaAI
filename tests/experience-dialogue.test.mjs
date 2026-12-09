@@ -327,3 +327,19 @@ test('sentence-final full stops do not hide words', () => {
   const morning = converse('plumbing', ['book a drain cleaning', 'Tomorrow morning.'])
   assert.ok(morning.state.offeredTimes.every(time => /^Tomorrow/.test(time) && /AM$/.test(time)), morning.state.offeredTimes.join(', '))
 })
+
+test('a side question during a task is answered and the task resumes', () => {
+  const { state, last } = converse('education', ['what is the status of my application', 'Is there student housing?'])
+  assert.match(last.grounding ?? '', /950/)
+  assert.equal(last.asking, false)
+  assert.ok(state.activeActionId, 'task kept')
+  assert.match(last.safeReply, /950.*application number\?$/)
+  // The caller can then carry on with the task.
+  const done = converse('education', ['what is the status of my application', 'Is there student housing?', state.activeActionId && agents.education.knowledge.records[0].id]).last
+  assert.ok(done.completed, 'lookup completed after the side question')
+})
+
+test('a wrong side-question answer falls back to the fact plus the task question', () => {
+  const { last } = converse('education', ['what is the status of my application', 'Is there student housing?'])
+  assert.equal(d.finaliseReply(last, 'Yes, I found it. You can apply on our website.'), last.safeReply)
+})
