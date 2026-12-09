@@ -271,15 +271,19 @@ robots.txt allows Googlebot, Bingbot and all other crawlers on public pages.
 
 Nothing loads unless **(a)** an ID is configured **and (b)** the visitor clicks **Accept** in the consent banner. That suits PIPEDA and Québec Law 25 expectations.
 - Google signals and ad personalisation are off.
-- Only page **paths** are sent, never query strings or `#fragments` (demo and password-reset tokens live there).
+- Only page **paths** are sent, never query strings or `#fragments` (demo and password-reset tokens and Stripe session IDs live there). The one exception is `utm_*` campaign tags on public pages, which are kept so traffic sources stay attributable.
+- gtag's default `page_location`/`page_referrer` are overridden with these sanitised values, so automatic events cannot carry the full URL either. A same-site referrer is reduced to its path, and an external referrer to its origin.
+- Exactly one `page_view` is sent per page (deduplicated in `src/lib/analytics.ts`).
 - Private pages are reported as a generic `/dashboard` / `/admin` path with the title "Recepta app".
 - **Clarity session replay never loads on login, dashboard, admin, demo or reset pages.**
 - Event parameters are allow-listed: `location`, `plan`, `page_path`, `page_title`, `article`, `industry`.
 
-**Setup:**
-1. **GA4:** https://analytics.google.com → create a property (time zone Toronto, currency CAD) → *Web data stream* for `https://recepta.ca` → copy the Measurement ID (`G-…`). In the stream's *Enhanced measurement*, turn **off** "Form interactions" and "Site search" to avoid collecting unnecessary data.
+**Status:** GA4 is **active in production** with Measurement ID `G-0TH4Y86JX6`. It is set as `VITE_GA4_MEASUREMENT_ID` under `[context.production.environment]` in `netlify.toml`, so deploy previews and branch deploys never send data. The ID is public by design: it appears in the page source of every GA site.
+
+**Setup (for reference / other IDs):**
+1. **GA4:** https://analytics.google.com → create a property (time zone Toronto, currency CAD) → *Web data stream* for `https://recepta.ca` → copy the Measurement ID (`G-…`). In the stream's *Enhanced measurement*, turn **off** "Form interactions" and "Site search" to avoid collecting unnecessary data. Under *Page views → Show advanced settings*, turn **off** "Page changes based on browser history events". The site sends its own sanitised page views, so leaving this on double-counts navigation and reports raw URLs.
 2. **Clarity (optional):** https://clarity.microsoft.com → *New project* → copy the project ID. In project settings, keep masking on **Strict**.
-3. Netlify → *Environment variables*: add `VITE_GA4_MEASUREMENT_ID` and/or `VITE_CLARITY_PROJECT_ID` → redeploy. These are build-time variables.
+3. Netlify → *Environment variables*: add `VITE_GA4_MEASUREMENT_ID` (already set in `netlify.toml` for production; a `netlify.toml` value takes precedence over the UI) and/or `VITE_CLARITY_PROJECT_ID` → redeploy. These are build-time variables.
 4. In GA4, go to *Admin → Events* and mark these as **key events** (conversions):
 
 | Event | Fires when |
