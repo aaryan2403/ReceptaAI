@@ -281,3 +281,17 @@ test('a requested day with no openings is said out loud before other times are o
   const friday = converse('plumbing', ['book a drain cleaning', 'friday at 4 pm']).last
   assert.match(d.finaliseReply(friday, 'I have Friday 9:00 AM or Friday 1:00 PM. Which works?'), /^I'm sorry, that time isn't open on Friday\./)
 })
+
+test('mid-task, the reply must ask for the pending detail and name a time picked for the caller', () => {
+  const { last } = converse('automotive', ['how much is an oil change', 'can i book one for saturday'])
+  assert.equal(last.unavailable ?? null, null)
+  // A generic question does not count as asking for the caller's name.
+  assert.equal(d.finaliseReply(last, 'Yes, please! How may I assist you today?'), 'Yes, please! I can do Saturday 9:30 AM. Could I get your name, please?')
+  // A proper question is kept; the picked time is added before it.
+  assert.equal(d.finaliseReply(last, "Great! What's your name?"), "Great! I can do Saturday 9:30 AM. What's your name?")
+  const good = "Saturday at 9:30 AM works. May I have your name?"
+  assert.equal(d.finaliseReply(last, good), good)
+  // Asking for a time: the reply must carry the offered times.
+  const times = converse('plumbing', ['book a drain cleaning']).last
+  assert.match(d.finaliseReply(times, 'Sure! When would you like us to come?'), /Today 2:00 PM.*Which works best for you\?$/)
+})

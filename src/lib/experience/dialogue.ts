@@ -37,6 +37,8 @@ export type TurnPlan = {
   grounding: string | null // a confidently retrieved answer the reply must agree with, else this text is spoken
   persona: string | null // the agent's own name, which must never be used to address the caller
   asking: boolean // a task is in progress: the reply must ask for the next detail
+  askPattern?: string | null // the question the reply must ask (regex source), e.g. for the caller's name
+  picked?: string | null // a time the engine chose for the caller this turn; the caller must hear it
 }
 
 export const createDialogueState = (agent: ExperienceAgent): DialogueState => ({
@@ -370,6 +372,8 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
   const notes: string[] = []
   const mustInclude: TurnPlan['mustInclude'] = []
   let unavailable: string | null = null
+  let askPattern: string | null = null
+  let picked: string | null = null
   let fallbackReply = ''
   let completed: CompletedAction | null = null
   let safety: TurnPlan['safety'] = null
@@ -420,6 +424,7 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
 
     if (action) {
       taskTurn = true
+      const before = { ...state.slots }
       for (const slot of action.slots) {
         // A caller can change their mind: an explicit new service, time or party size replaces the earlier one.
         const replaceable = slot.type === 'service' || slot.type === 'time' || slot.type === 'number'
@@ -452,6 +457,16 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
         const next = missing[0]
         state.pendingSlot = next.key
         safeReply = askFor(next)
+        askPattern = next.type === 'reference'
+          ? `${ASK_PATTERNS.reference}|${next.label.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+          : ASK_PATTERNS[next.type] ?? null
+        // A time chosen for the caller this turn (the only opening that day) is said before the next question.
+        const timeSlot = action.slots.find(slot => slot.type === 'time')
+        const chosen = timeSlot && next.type !== 'time' ? state.slots[timeSlot.key] : null
+        if (chosen && chosen !== before[timeSlot!.key]) {
+          picked = `I can do ${chosen}.`
+          safeReply = `${picked} ${safeReply}`
+        }
         const collected = Object.entries(state.slots).map(([key, value]) => `${action.slots.find(s => s.key === key)?.label ?? key}: ${value}`).join('; ')
         notes.push(`TASK IN PROGRESS: ${action.label} (demo).${collected ? ` Collected so far: ${collected}.` : ''} Next step: ${next.ask}`)
         if (next.type === 'time') {
@@ -469,6 +484,7 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
             unavailable = !wanted || dayHasTimes ? `I'm sorry, that time isn't open${when}.` : `I'm sorry, I don't have anything open${when}.`
           }
           safeReply = `${unavailable ? `${unavailable} ` : ''}I have ${joinList(options)}. Which works best for you?`
+          askPattern = options.map(option => (option.match(/\d{1,2}:\d\d/) ?? [option])[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || null
           notes.push(`${unavailable ? 'That exact time is not open. ' : ''}Open times to offer: ${options.join(', ')}. Only offer these.`)
         }
         if (next.type === 'reference' && agent.knowledge.records?.length) {
@@ -519,11 +535,17 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
   const userContent = notes.length ? `${text}\n\n[Receptionist notes, private: ${notes.join(' ')}]` : text
   const messages: ChatMessage[] = [{ role: 'system', content: buildSystemPrompt(agent) }, ...history, { role: 'user', content: userContent }]
   const allowedText = [messages[0].content, ...history.map(m => m.content), userContent].join(' ')
-  return { messages, notes, safety, completed, mustInclude, unavailable, fallbackReply, deterministicReply, safeReply, allowedText, grounding, persona: personaName(agent),
+  return { messages, notes, safety, completed, mustInclude, unavailable, askPattern, picked, fallbackReply, deterministicReply, safeReply, allowedText, grounding, persona: personaName(agent),
     asking: !!state.pendingSlot && !completed && safety === null && deterministicReply === null }
 }
 
 const joinList = (items: string[]) => items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`
+// What a mid-task question must mention, by the type of detail being collected.
+const ASK_PATTERNS: Partial<Record<ExperienceSlot['type'], string>> = {
+  name: '\\bname\\b',
+  number: '\\b(how many|people|guests|party|number)\\b',
+  reference: '\\b(number|reference|code|id)\\b',
+}
 const askFor = (slot: ExperienceSlot) => {
   if (slot.type === 'name') return 'Could I get your name, please?'
   if (slot.type === 'number') return 'How many people will that be for?'
@@ -673,6 +695,23 @@ export const finaliseReply = (plan: TurnPlan, modelText: string) => {
   if (!reply) reply = plan.fallbackReply || plan.safeReply
   // Mid-task, the caller must hear the next question (for example the open times).
   if (plan.asking && !reply.includes('?')) reply = `${reply} ${plan.safeReply}`.trim()
+  if (plan.asking && plan.askPattern) {
+    // "How may I help?" is not the question the task needs: keep the statements, ask the real question.
+    const sentences = reply.match(/[^.!?]+[.!?]*/g)?.map(part => part.trim()).filter(Boolean) ?? []
+    const asks = new RegExp(plan.askPattern, 'i')
+    const timeQuestion = plan.safeReply.includes('Which works best')
+    const ok = timeQuestion ? asks.test(reply) : sentences.some(sentence => sentence.endsWith('?') && asks.test(sentence))
+    if (!ok) reply = `${sentences.filter(sentence => !sentence.endsWith('?') && !(plan.picked && sentence === plan.picked)).join(' ')} ${plan.safeReply}`.trim()
+  }
+  if (plan.picked && !reply.includes(plan.picked)) {
+    const clock = plan.picked.match(/\d{1,2}:\d\d/)?.[0] ?? plan.picked
+    if (!reply.includes(clock)) {
+      const sentences = reply.match(/[^.!?]+[.!?]*/g)?.map(part => part.trim()).filter(Boolean) ?? []
+      const at = sentences.findIndex(sentence => sentence.endsWith('?'))
+      sentences.splice(at === -1 ? sentences.length : at, 0, plan.picked)
+      reply = sentences.join(' ')
+    }
+  }
   if (plan.grounding && !agreesWith(reply, plan.grounding)) reply = plan.grounding
   if (plan.completed?.kind === 'booking') {
     // A confirmation must name the booked day, not a different one ("today" for a "Tomorrow" slot).
