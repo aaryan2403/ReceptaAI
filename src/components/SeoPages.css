@@ -1,0 +1,81 @@
+/* SEO landing pages, articles and shared helpers — built on the existing marketing palette. */
+.marketingFooterWide { grid-template-columns:1.4fr 1fr 1.2fr 1fr; }
+.marketingBreadcrumbs { padding-top:112px; margin-bottom:-120px; position:relative; z-index:1; }
+.marketingBreadcrumbs ol { list-style:none; display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:11px; color:#8ea396; }
+.marketingBreadcrumbs li { display:flex; align-items:center; gap:6px; }
+.marketingBreadcrumbs a { color:#a9c2b1; }
+.marketingBreadcrumbs a:hover { color:#81e7a6; }
+.marketingBreadcrumbs [aria-current] { color:#d7e3da; max-width:52ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.seoHero { padding-bottom:40px; }
+.seoHero h1 { max-width:1000px; }
+.seoHero>p { max-width:680px!important; }
+.seoTwoCol { grid-template-columns:repeat(2,1fr)!important; column-gap:56px; }
+.marketingCapabilities.seoTwoCol article:nth-child(n) { padding:34px 0; border-inline:0; }
+.seoScenarioGrid { display:grid; grid-template-columns:repeat(3,1fr); gap:22px; }
+.seoScenario { border:1px solid #2f4536; border-radius:10px; background:#101813; padding:28px; }
+.seoScenario h3 { display:flex; gap:10px; align-items:center; font-size:19px; letter-spacing:-.02em; }
+.seoScenario h3 svg { color:#81e7a6; flex-shrink:0; }
+.seoScenario dl { margin-top:20px; display:grid; gap:6px; }
+.seoScenario dt { font-size:9px; letter-spacing:.14em; text-transform:uppercase; color:#7fa28a; margin-top:12px; }
+.seoScenario dd { margin:0; font-size:13px; color:#c4d5c9; line-height:1.55; }
+.seoPlanNote { border:1px solid #2f5a3d; border-radius:10px; background:#0f1d14; padding:34px; align-self:start; }
+.seoPlanNote svg { color:#81e7a6; }
+.seoPlanNote h3 { font-size:24px; margin-top:14px; }
+.seoPlanNote p { font-size:13px; margin:14px 0 20px; color:#c2d0c6; }
+.seoLinkGrid { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+.seoLinkCard { display:flex; flex-direction:column; gap:12px; border:1px solid #2c3c31; border-radius:10px; padding:28px; background:#101713; transition:border-color .2s, transform .2s; }
+.seoLinkCard:hover { border-color:#4f8a62; transform:translateY(-2px); }
+.seoLinkCard h2,.seoLinkCard h3 { font-size:20px!important; letter-spacing:-.025em; line-height:1.25; }
+.seoLinkCard p { font-size:12.5px; color:#a9b9ad; line-height:1.6; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+.seoLinkCard>span:last-child { margin-top:auto; display:inline-flex; gap:6px; align-items:center; font-size:12px; color:#81e7a6; }
+.seoIndustryGrid { grid-template-columns:repeat(2,1fr); }
+.seoNotFoundLinks { list-style:none; display:flex; flex-wrap:wrap; gap:12px; margin:30px 0 80px; }
+.seoNotFoundLinks a { display:inline-flex; gap:6px; align-items:center; border:1px solid #2f4536; border-radius:999px; padding:10px 16px; font-size:13px; color:#cfe9d6; }
+.seoNotFoundLinks a:hover { border-color:#81e7a6; color:#81e7a6; }
+.marketingIndustryStrip a { color:#b1c0b5; font-size:15px; font-weight:500; }
+.marketingIndustryStrip a:hover { color:#81e7a6; }
+
+/* Articles */
+.articleLayout { padding-top:170px; display:grid; grid-template-columns:minmax(0,720px) 1fr; gap:70px; align-items:start; }
+.articleHeader { grid-column:1 / -1; max-width:860px; }
+.articleHeader h1 { font-size:clamp(38px,5vw,64px)!important; margin-top:20px; }
+.articleLead { font-size:18px; color:#c9d7cc; margin-top:22px; max-width:680px; line-height:1.55; }
+.articleMeta { display:flex; align-items:center; gap:8px; margin-top:22px; font-size:12px; color:#8ea396; }
+.articleBody { font-size:16px; line-height:1.75; color:#cdd8d0; }
+.articleBody>*+* { margin-top:18px; }
+.articleBody h2 { font-size:30px!important; margin-top:46px; color:#edf0e9; letter-spacing:-.03em; }
+.articleBody h3 { font-size:21px; margin-top:30px; color:#e2ebe4; letter-spacing:-.02em; }
+.articleBody ul,.articleBody ol { padding-left:22px; display:grid; gap:9px; }
+.articleBody li::marker { color:#81e7a6; }
+.articleBody a { color:#81e7a6; text-decoration:underline; text-underline-offset:3px; }
+.articleBody strong { color:#edf0e9; font-weight:600; }
+.articleCallout { border-left:3px solid #81e7a6; background:#101c14; padding:18px 22px; border-radius:0 8px 8px 0; font-size:15px; }
+.articleTableWrap { overflow-x:auto; border:1px solid #2c3c31; border-radius:10px; }
+.articleBody table { width:100%; border-collapse:collapse; font-size:14px; min-width:520px; }
+.articleBody th,.articleBody td { text-align:left; padding:12px 16px; border-bottom:1px solid #243228; vertical-align:top; }
+.articleBody th { color:#b2dabf; font-weight:600; background:#111a14; }
+.articleBody tr:last-child td { border-bottom:0; }
+.articleAside { position:sticky; top:110px; border:1px solid #2f5a3d; border-radius:10px; background:#0f1d14; padding:28px; }
+.articleAside h2 { font-size:22px!important; }
+.articleAside p { font-size:13px; margin:14px 0 22px; color:#c2d0c6; }
+
+/* Homepage additions */
+h1.heroNewEyebrow { margin-top:0; }
+.industryLinkList { display:flex; flex-wrap:wrap; gap:8px; margin-top:26px; }
+.industryLinkList a { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:8px 12px; border-radius:999px; border:1px solid rgba(0,200,83,.25); color:#cfe9d6; transition:border-color .2s,color .2s; }
+.industryLinkList a:hover { border-color:#00c853; color:#00e676; }
+a.featureLinkCard { color:inherit; text-decoration:none; }
+a.featureLinkCard:hover .featureTitle { color:#00e676; }
+
+@media (max-width:1100px) {
+  .seoScenarioGrid,.seoLinkGrid { grid-template-columns:repeat(2,1fr); }
+  .articleLayout { grid-template-columns:1fr; }
+  .articleAside { position:static; }
+  .marketingFooterWide { grid-template-columns:1fr 1fr; }
+}
+@media (max-width:800px) {
+  .marketingBreadcrumbs { padding-top:96px; margin-bottom:-130px; }
+  .seoTwoCol,.seoScenarioGrid,.seoLinkGrid,.seoIndustryGrid { grid-template-columns:1fr!important; }
+  .articleLayout { padding-top:150px; gap:40px; }
+  .articleBody { font-size:15px; }
+}

@@ -1,4 +1,4 @@
-import lottie, { type AnimationItem } from 'lottie-web'
+import type { AnimationItem } from 'lottie-web'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
@@ -6,12 +6,18 @@ type PreloadGateProps = {
   children: ReactNode
 }
 
+// Prerendered pages already contain the real content; showing a loader over it would only delay
+// Largest Contentful Paint. The loader still runs for client-only renders (e.g. `npm run dev`).
+const contentAlreadyRendered = () =>
+  typeof document === 'undefined' || Boolean(document.getElementById('root')?.hasAttribute('data-prerendered'))
+
 export default function PreloadGate({ children }: PreloadGateProps) {
-  const [isDone, setIsDone] = useState(false)
+  const [isDone, setIsDone] = useState(contentAlreadyRendered)
   const [isExiting, setIsExiting] = useState(false)
   const animRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
+    if (contentAlreadyRendered()) return
     let isFinished = false
     const minVisibleMs = 1200
     const exitMs = 500
@@ -36,8 +42,12 @@ export default function PreloadGate({ children }: PreloadGateProps) {
     const animContainer = animRef.current
     let animInstance: AnimationItem | null = null
 
+    let cancelled = false
     if (animContainer) {
-      animInstance = lottie.loadAnimation({
+      // Loaded on demand so lottie (and its eval-based player) stays out of the main bundle.
+      void import('lottie-web').then(({ default: lottie }) => {
+        if (cancelled) return
+        animInstance = lottie.loadAnimation({
         container: animContainer,
         renderer: 'svg',
         loop: true,
@@ -46,6 +56,7 @@ export default function PreloadGate({ children }: PreloadGateProps) {
         rendererSettings: {
           preserveAspectRatio: 'xMidYMid meet',
         },
+        })
       })
     }
 
@@ -54,6 +65,7 @@ export default function PreloadGate({ children }: PreloadGateProps) {
     }, 1600)
 
     return () => {
+      cancelled = true
       window.clearTimeout(finishTimer)
       animInstance?.destroy()
     }

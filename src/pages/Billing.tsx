@@ -3,6 +3,7 @@ import BillingAccessNotice from '../components/BillingAccessNotice'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchBillingStatus } from '../lib/billing'
+import { initAnalytics, track } from '../lib/analytics'
 import type { BillingSubscription as Subscription } from '../lib/billing'
 import { calculateMinuteBalance, formatMinuteSeconds, ROLLOVER_POLICY } from '../lib/minuteBalance'
 
@@ -23,6 +24,13 @@ export default function Billing() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    // Conversion event only: no amounts, plan details, session IDs or customer data are sent.
+    if (new URLSearchParams(window.location.search).get('checkout') !== 'success') return
+    initAnalytics()
+    track('subscription_success')
+  }, [])
 
   useEffect(() => {
     const load = async () => {
@@ -139,6 +147,7 @@ export default function Billing() {
     }
 
     setSaving(true)
+    track('begin_checkout')
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.access_token) throw new Error('Please sign in again.')

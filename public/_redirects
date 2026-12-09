@@ -1,1 +1,3 @@
+# Fallback only. The build (scripts/prerender.mjs) replaces this file in dist/ with
+# scripts/netlify-redirects.txt once prerendered pages, 404.html and app.html exist.
 /*    /index.html   200

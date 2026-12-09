@@ -1,0 +1,4 @@
+# Only declares the local IndexNow build plugin. Build command, publish directory, functions and
+# environment variables continue to come from the Netlify UI settings.
+[[plugins]]
+  package = "/netlify/plugins/indexnow"

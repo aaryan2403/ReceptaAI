@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "prebuild": "node scripts/verify-pr48-retell-staging.mjs",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs && node scripts/validate-seo.mjs",
     "lint": "eslint . --max-warnings 0",
     "preview": "vite preview",
     "test:call-notifications": "node --test tests/call-notifications*.test.mjs",
@@ -14,7 +14,10 @@
     "test:call-lifecycle": "node --test tests/call-lifecycle*.test.mjs",
     "test:appointments": "node --test tests/appointments*.test.mjs",
     "test:billing": "node --test tests/billing*.test.mjs",
-    "test:demo": "node --test tests/demo*.test.mjs"
+    "test:demo": "node --test tests/demo*.test.mjs",
+    "seo:validate": "node scripts/validate-seo.mjs",
+    "indexnow": "node scripts/indexnow.mjs",
+    "test:seo": "node --test tests/seo*.test.mjs tests/indexnow*.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",

@@ -1,184 +1,81 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { lazy, StrictMode, Suspense } from 'react'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import './index.css'
 
-import App from './App.tsx'
-import Login from './pages/Login.tsx'
-import Dashboard from './pages/Dashboard.tsx'
-import Calls from './pages/Calls.tsx'
-import Agent from './pages/Agent.tsx'
-import Billing from './pages/Billing.tsx'
-import Settings from './pages/Settings.tsx'
-import ResetPassword from './pages/ResetPassword.tsx'
-import Admin from './pages/Admin.tsx'
-import AdminOperationsPage from './pages/AdminOperationsPage.tsx'
-import AdminCompanyNumbers from './pages/AdminCompanyNumbers.tsx'
-import CustomerRequests from './pages/CustomerRequests.tsx'
-import AdminRequests from './pages/AdminRequests.tsx'
-import Demo from './pages/Demo.tsx'
-import Legal from './pages/Legal.tsx'
-import OurProduct from './pages/OurProduct.tsx'
-import Contact from './pages/Contact.tsx'
-import About from './pages/About.tsx'
+import { notFoundRoute, publicRoutes } from './routes/publicRoutes'
+import ConsentBanner from './components/ConsentBanner'
 
-import ProtectedRoute from './components/ProtectedRoute.tsx'
-import AdminRoute from './components/AdminRoute.tsx'
+// Private app pages are code-split: marketing visitors never download dashboard, admin or Supabase code.
+const Login = lazy(() => import('./pages/Login.tsx'))
+const Dashboard = lazy(() => import('./pages/Dashboard.tsx'))
+const Calls = lazy(() => import('./pages/Calls.tsx'))
+const Agent = lazy(() => import('./pages/Agent.tsx'))
+const Billing = lazy(() => import('./pages/Billing.tsx'))
+const Settings = lazy(() => import('./pages/Settings.tsx'))
+const ResetPassword = lazy(() => import('./pages/ResetPassword.tsx'))
+const Admin = lazy(() => import('./pages/Admin.tsx'))
+const AdminOperationsPage = lazy(() => import('./pages/AdminOperationsPage.tsx'))
+const AdminCompanyNumbers = lazy(() => import('./pages/AdminCompanyNumbers.tsx'))
+const CustomerRequests = lazy(() => import('./pages/CustomerRequests.tsx'))
+const AdminRequests = lazy(() => import('./pages/AdminRequests.tsx'))
+const Demo = lazy(() => import('./pages/Demo.tsx'))
+const ProtectedRoute = lazy(() => import('./components/ProtectedRoute.tsx'))
+const AdminRoute = lazy(() => import('./components/AdminRoute.tsx'))
 
-createRoot(document.getElementById('root')!).render(
+const app = (
   <StrictMode>
     <BrowserRouter>
-      <Routes>
-        {/* Public */}
-        <Route path="/" element={<App />} />
-        <Route path="/our-product" element={<OurProduct />} />
-        <Route path="/product" element={<Navigate to="/our-product" replace />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/demo" element={<Demo />} />
-        <Route path="/privacy" element={<Legal page="privacy" />} />
-        <Route path="/terms" element={<Legal page="terms" />} />
+      <Suspense fallback={<div className="routeLoading" aria-busy="true" />}>
+        <Routes>
+          {/* Public (prerendered at build time) */}
+          {publicRoutes}
 
-        <Route
-          path="/login"
-          element={<Login />}
-        />
+          {/* Client-only pages, served from the noindex app shell */}
+          <Route path="/demo" element={<Demo />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
 
-        <Route
-          path="/reset-password"
-          element={<ResetPassword />}
-        />
+          {/* =====================================================
+              CLIENT DASHBOARD
+             ===================================================== */}
 
-        {/* =====================================================
-            CLIENT DASHBOARD
-           ===================================================== */}
+          {/* Every signed-in customer can view the workspace.
+              Billing controls receptionist service, not page access. */}
+          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          {/* Dashboard pages remain available after billing ends. */}
+          <Route path="/dashboard/calls" element={<ProtectedRoute><Calls /></ProtectedRoute>} />
+          {/* Old calendar links now open Calls. */}
+          <Route path="/dashboard/calendar" element={<ProtectedRoute><Navigate to="/dashboard/calls" replace /></ProtectedRoute>} />
+          <Route path="/dashboard/employees" element={<ProtectedRoute><Navigate to="/dashboard/calls" replace /></ProtectedRoute>} />
+          <Route path="/dashboard/employee-hours" element={<ProtectedRoute><Navigate to="/dashboard/calls" replace /></ProtectedRoute>} />
+          <Route path="/dashboard/agent" element={<ProtectedRoute><Agent /></ProtectedRoute>} />
+          {/* Billing stays reachable for logged-in users.
+              This is important for cancelled customers later. */}
+          <Route path="/dashboard/billing" element={<ProtectedRoute><Billing /></ProtectedRoute>} />
+          {/* Settings stays reachable for pending, active and cancelled users. */}
+          <Route path="/dashboard/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
+          {/* Available to both Standard and Pro customers. */}
+          <Route path="/dashboard/requests" element={<ProtectedRoute><CustomerRequests /></ProtectedRoute>} />
 
-        {/* Every signed-in customer can view the workspace.
-            Billing controls receptionist service, not page access. */}
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
+          {/* =====================================================
+              RECEPTA ADMIN
+             ===================================================== */}
+          <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
+          <Route path="/admin/client/:id" element={<AdminRoute><Navigate to="/admin" replace /></AdminRoute>} />
+          <Route path="/admin/requests" element={<AdminRoute><AdminRequests /></AdminRoute>} />
+          <Route path="/admin/operations" element={<AdminRoute><AdminOperationsPage /></AdminRoute>} />
+          <Route path="/admin/company-numbers" element={<AdminRoute><AdminCompanyNumbers /></AdminRoute>} />
 
-        {/* Dashboard pages remain available after billing ends. */}
-        <Route
-          path="/dashboard/calls"
-          element={
-            <ProtectedRoute>
-              <Calls />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Old calendar links now open Calls. */}
-        <Route
-          path="/dashboard/calendar"
-          element={
-            <ProtectedRoute>
-              <Navigate to="/dashboard/calls" replace />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/dashboard/employees"
-          element={
-            <ProtectedRoute>
-              <Navigate to="/dashboard/calls" replace />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/dashboard/employee-hours"
-          element={
-            <ProtectedRoute>
-              <Navigate to="/dashboard/calls" replace />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Dashboard pages remain available after billing ends. */}
-        <Route
-          path="/dashboard/agent"
-          element={
-            <ProtectedRoute>
-              <Agent />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Billing stays reachable for logged-in users.
-            This is important for cancelled customers later. */}
-        <Route
-          path="/dashboard/billing"
-          element={
-            <ProtectedRoute>
-              <Billing />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Settings stays reachable for pending,
-            active and cancelled users. */}
-        <Route
-          path="/dashboard/settings"
-          element={
-            <ProtectedRoute>
-              <Settings />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Available to both Standard and Pro customers. */}
-        <Route
-          path="/dashboard/requests"
-          element={
-            <ProtectedRoute>
-              <CustomerRequests />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* =====================================================
-            RECEPTA ADMIN
-           ===================================================== */}
-
-        <Route
-          path="/admin"
-          element={
-            <AdminRoute>
-              <Admin />
-            </AdminRoute>
-          }
-        />
-
-        <Route
-          path="/admin/client/:id"
-          element={
-            <AdminRoute>
-              <Navigate to="/admin" replace />
-            </AdminRoute>
-          }
-        />
-
-        <Route
-          path="/admin/requests"
-          element={
-            <AdminRoute>
-              <AdminRequests />
-            </AdminRoute>
-          }
-        />
-
-        <Route path="/admin/operations" element={<AdminRoute><AdminOperationsPage /></AdminRoute>} />
-        <Route path="/admin/company-numbers" element={<AdminRoute><AdminCompanyNumbers /></AdminRoute>} />
-
-      </Routes>
+          {notFoundRoute}
+        </Routes>
+      </Suspense>
+      <ConsentBanner />
     </BrowserRouter>
-  </StrictMode>,
+  </StrictMode>
 )
+
+const container = document.getElementById('root')!
+// Prerendered marketing pages are hydrated in place; the app shell (login, dashboard, admin) renders fresh.
+if (container.hasAttribute('data-prerendered') && container.firstElementChild) hydrateRoot(container, app)
+else createRoot(container).render(app)

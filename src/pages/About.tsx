@@ -18,7 +18,7 @@ function FieldIllustration() {
 }
 
 export default function About() {
-  return <MarketingLayout title="About Us" description="Meet Recepta and founder Aaryan Sanjay. Built in Toronto to help home service businesses give callers a helpful first response while their teams focus on the job.">
+  return <MarketingLayout>
     <section className="marketingContainer marketingAboutHero"><span className="marketingEyebrow">THE PEOPLE BEHIND THE FIRST HELLO</span><h1>Big care.<br />For the businesses<br /><span>doing the real work.</span></h1><div className="marketingAboutHeroBottom"><p>Recepta exists to make a busy workday feel a little more manageable—one customer conversation at a time.</p><span><MapPin size={15} /> Founded in Toronto, Canada</span></div><FieldIllustration /></section>
 
     <section className="marketingContainer marketingSection marketingStory"><div><span className="marketingEyebrow">WHY RECEPTA EXISTS</span><h2>Good work deserves<br /><span>a good first impression.</span></h2></div><div><p className="marketingLargeCopy">You can’t always pick up when you’re fixing a furnace, finishing a job or helping the customer in front of you.</p><p>But the person calling still needs a helpful response. They want to know whether you serve their neighbourhood, what happens next, or how to request a visit.</p><p>We’re building Recepta to help bridge that moment: a receptionist configured around your business, with useful details coming back to your team.</p><p>Our focus is home service businesses—plumbers, HVAC teams, electricians, cleaners, and the people who keep homes running.</p></div></section>

@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   plugins: [
     react({
       babel: {
@@ -10,4 +10,17 @@ export default defineConfig({
       },
     }),
   ],
-})
+  build: isSsrBuild
+    ? { copyPublicDir: false, emptyOutDir: true }
+    : {
+        rollupOptions: {
+          output: {
+            // Long-lived vendor chunks keep repeat visits fast when only app code changes.
+            manualChunks(id) {
+              if (/node_modules\/(react|react-dom|scheduler|react-router)\//.test(id)) return 'react-vendor'
+              if (id.includes('node_modules/@supabase/')) return 'supabase'
+            },
+          },
+        },
+      },
+}))

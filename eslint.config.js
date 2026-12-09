@@ -20,4 +20,9 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // Article modules export their metadata next to the article body; fast refresh is not needed there.
+    files: ['src/content/blog/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

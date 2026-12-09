@@ -7,19 +7,19 @@ export default function Hero({ onBook }: { onBook: () => void }) {
         <div className="heroNewGlow" />
 
         <div className="heroNewContent">
-          <div className="heroNewEyebrow">
-            AI RECEPTIONIST FOR MODERN BUSINESSES
-          </div>
+          <h1 className="heroNewEyebrow">
+            AI RECEPTIONIST &amp; PHONE ANSWERING FOR CANADIAN BUSINESSES
+          </h1>
 
-          <h1 className="heroNewTitle">RECEPTA</h1>
+          <p className="heroNewTitle">RECEPTA</p>
 
           <p className="heroNewSubtitle">
             A clear first response. A captured next step.
           </p>
 
           <p className="heroNewDescription">
-            Recepta answers configured customer calls, handles enquiries, captures appointment requests,
-            and keeps useful details ready for your team’s follow-up.
+            Recepta answers your business calls 24/7, handles enquiries, captures appointment requests,
+            and keeps useful details ready for your team’s follow-up. Built in Toronto, priced in CAD.
           </p>
 
           <div className="heroNewCtas">
@@ -28,8 +28,8 @@ export default function Hero({ onBook }: { onBook: () => void }) {
               Book a Demo
             </button>
 
-            <a className="btn btnOutline btnLg" href="/our-product">
-              See How It Works
+            <a className="btn btnOutline btnLg" href="/pricing">
+              See Pricing
               <ArrowRightIcon size={18} />
             </a>
           </div>

@@ -1,0 +1,17 @@
+# Netlify serves a matching static file first (e.g. /pricing -> pricing.html), so these rules
+# only apply to paths that are not prerendered pages or assets.
+
+# Legacy alias
+/product              /our-product   301
+
+# Client-only app routes: served from the noindex app shell
+/login                /app.html      200
+/reset-password       /app.html      200
+/demo                 /app.html      200
+/dashboard            /app.html      200
+/dashboard/*          /app.html      200
+/admin                /app.html      200
+/admin/*              /app.html      200
+
+# Everything else is a real 404 (previously every unknown URL returned 200 — a soft 404)
+/*                    /404.html      404

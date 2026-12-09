@@ -28,6 +28,9 @@ import {
   ZapIcon,
 } from './icons'
 import useTilt from '../hooks/useTilt'
+import { industries as industryPages } from '../content/industries'
+import { articles } from '../content/blog'
+import { track } from '../lib/analytics'
 
 type IconComponent = ComponentType<{ size?: number; className?: string }>
 
@@ -214,7 +217,8 @@ export default function Landing() {
   ]
   const [activeIndustry, setActiveIndustry] = useState(0)
   const [openPlan, setOpenPlan] = useState<number | null>(null)
-  const [showContact, setShowContact] = useState(false)
+  const [showContact, setShowContactState] = useState(false)
+  const setShowContact = (open: boolean) => { if (open) track('demo_request_open', { location: 'homepage' }); setShowContactState(open) }
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -307,7 +311,7 @@ export default function Landing() {
             <div className="sectionCtaRow">
               <button className="btn btnPrimary btnLg" type="button" onClick={() => setShowContact(true)}>
                 <CalendarIcon size={18} />
-                Book Appointment
+                Book a Demo
               </button>
               <a className="btn btnOutline btnLg" href="#industries">
                 Explore industries
@@ -344,6 +348,15 @@ export default function Landing() {
                     Appointment preferences captured for your team to confirm
                   </li>
                 </ul>
+
+                <nav className="industryLinkList" aria-label="Industry pages">
+                  {industryPages.map((industry) => (
+                    <a key={industry.slug} href={`/industries/${industry.slug}`}>
+                      {industry.name}
+                      <ArrowRightIcon size={13} />
+                    </a>
+                  ))}
+                </nav>
               </div>
 
               <TiltCard className="panel">
@@ -412,9 +425,9 @@ export default function Landing() {
             <div className="sectionCtaRow">
               <button className="btn btnPrimary btnLg" type="button" onClick={() => setShowContact(true)}>
                 <CalendarIcon size={18} />
-                Book Appointment
+                Book a Demo
               </button>
-              <a className="btn btnOutline btnLg" href="#pricing">
+              <a className="btn btnOutline btnLg" href="/pricing">
                 See pricing
                 <ArrowRightIcon size={18} />
               </a>
@@ -459,7 +472,7 @@ export default function Landing() {
                   </button>
                   <button className="btn btnPrimary btnLg" type="button" onClick={() => setShowContact(true)}>
                     <CalendarIcon size={17} />
-                    Book Appointment
+                    Book a Demo
                   </button>
                 </TiltCard>
               ))}
@@ -471,6 +484,46 @@ export default function Landing() {
           </div>
         </section>
 
+        <section className="section" id="canada">
+          <div className="container">
+            <div className="sectionHeader">
+              <div className="eyebrow">
+                <GlobeIcon size={14} />
+                Built in Toronto. Serving Canada.
+              </div>
+              <h2 className="sectionTitle">A Canadian AI receptionist, priced in Canadian dollars.</h2>
+              <p className="sectionSubtitle">
+                Business hours in your time zone, plans in CAD and a setup done with you — from the GTA to the rest of Canada.
+              </p>
+            </div>
+            <div className="featureGrid">
+              <a className="featureCard featureLinkCard" href="/ai-receptionist-canada">
+                <div className="featureIcon"><GlobeIcon size={20} /></div>
+                <div className="featureTitle">AI receptionist in Canada</div>
+                <div className="featureDesc">How Recepta works for Canadian businesses, including pricing and privacy.</div>
+              </a>
+              <a className="featureCard featureLinkCard" href="/ai-receptionist-toronto">
+                <div className="featureIcon"><HomeIcon size={20} /></div>
+                <div className="featureTitle">Toronto &amp; the GTA</div>
+                <div className="featureDesc">Service areas, local support and how GTA businesses use Recepta.</div>
+              </a>
+              {articles.slice(0, 4).map((article) => (
+                <a key={article.meta.slug} className="featureCard featureLinkCard" href={`/blog/${article.meta.slug}`}>
+                  <div className="featureIcon"><FileTextIcon size={20} /></div>
+                  <div className="featureTitle">{article.meta.title}</div>
+                  <div className="featureDesc">{article.meta.excerpt}</div>
+                </a>
+              ))}
+            </div>
+            <div className="sectionCtaRow">
+              <a className="btn btnOutline btnLg" href="/blog">
+                Browse all resources
+                <ArrowRightIcon size={18} />
+              </a>
+            </div>
+          </div>
+        </section>
+
         {/* ===== BOOK APPOINTMENT ===== */}
         <section className="section" id="book">
           <div className="container">
@@ -478,7 +531,7 @@ export default function Landing() {
               <div className="bookIcon">
                 <CalendarIcon size={26} />
               </div>
-              <h2 className="sectionTitle">Book an appointment with us.</h2>
+              <h2 className="sectionTitle">Book a demo with us.</h2>
               <p className="sectionSubtitle">
                 Thirty minutes. We map your call flow, show you the agent handling a real scenario from your industry,
                 and tell you exactly what setup would look like.
@@ -502,7 +555,7 @@ export default function Landing() {
               <div className="sectionCtaRow">
                 <button className="btn btnPrimary btnLg" type="button" onClick={() => setShowContact(true)}>
                   <CalendarIcon size={18} />
-                  Book Appointment
+                  Book a Demo
                 </button>
               </div>
             </div>
@@ -542,7 +595,7 @@ export default function Landing() {
                   }}
                 >
                   <CalendarIcon size={17} />
-                  Book Appointment
+                  Book a Demo
                 </button>
               </div>
             </div>
@@ -551,28 +604,36 @@ export default function Landing() {
 
         <footer className="footer" id="company">
           <div className="container footerInner">
-            <img className="footerLogo" src="/components/logoR.png" alt="Recepta" />
+            <img className="footerLogo" src="/brand/recepta-logo.webp" alt="Recepta" width="140" height="33" loading="lazy" decoding="async" />
 
             <nav className="footerLinks" aria-label="Footer">
               <a className="footerLink" href="/our-product">
                 <SparklesIcon size={14} />
                 Product
               </a>
-              <a className="footerLink" href="#industries">
+              <a className="footerLink" href="/industries">
                 <LayersIcon size={14} />
                 Industries
+              </a>
+              <a className="footerLink" href="/ai-receptionist-canada">
+                <GlobeIcon size={14} />
+                Canada
+              </a>
+              <a className="footerLink" href="/blog">
+                <FileTextIcon size={14} />
+                Resources
               </a>
               <a className="footerLink" href="#work">
                 <GlobeIcon size={14} />
                 Our work
               </a>
-              <a className="footerLink" href="#pricing">
+              <a className="footerLink" href="/pricing">
                 <ZapIcon size={14} />
                 Pricing
               </a>
               <button className="footerLink" type="button" onClick={() => setShowContact(true)}>
                 <CalendarIcon size={14} />
-                Book Appointment
+                Book a Demo
               </button>
               <a className="footerLink" href="/privacy">Privacy</a>
               <a className="footerLink" href="/terms">Terms</a>
@@ -580,7 +641,7 @@ export default function Landing() {
               <a className="footerLink" href="/contact">Contact Us</a>
             </nav>
 
-            <div className="footerText">© {new Date().getFullYear()} Recepta. Less hassle, more hustle.</div>
+            <div className="footerText" suppressHydrationWarning>© {new Date().getFullYear()} Recepta. Less hassle, more hustle.</div>
           </div>
         </footer>
       </main>
