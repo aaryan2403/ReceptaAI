@@ -881,3 +881,12 @@ img {
 button:disabled { cursor: not-allowed; opacity: .55; }
 @media (max-width: 760px) { .publicPriceGrid, .legalContents, .demoAdminForm { grid-template-columns: minmax(0,1fr); } .demoLinkRow { flex-wrap: wrap; } .publicPriceSummary { padding: 18px; } }
 @media (prefers-reduced-motion: reduce) { .demoOrbLive { animation: none; } }
+
+/* Analytics consent banner (only rendered when an analytics ID is configured). */
+.consentBanner { position:fixed; left:16px; right:16px; bottom:16px; z-index:1000; max-width:760px; margin-inline:auto; display:flex; gap:18px; align-items:center; justify-content:space-between; padding:16px 18px; border-radius:12px; background:#101813; border:1px solid #2f5a3d; color:#d5e2d8; box-shadow:0 18px 40px rgba(0,0,0,.45); font-size:13px; line-height:1.5; }
+.consentBanner a { color:#81e7a6; text-decoration:underline; }
+.consentBanner>div { display:flex; gap:8px; flex-shrink:0; }
+.consentBanner button { cursor:pointer; border-radius:7px; padding:9px 14px; font-size:13px; font-weight:600; border:1px solid #4f7359; background:transparent; color:#cfe9d6; }
+.consentBanner .consentAccept { background:#81e7a6; border-color:#81e7a6; color:#102519; }
+@media (max-width:640px) { .consentBanner { flex-direction:column; align-items:stretch; } .consentBanner>div>button { flex:1; } }
+.routeLoading { min-height:100vh; background:#0c100e; }

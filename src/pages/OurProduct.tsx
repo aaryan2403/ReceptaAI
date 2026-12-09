@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { ArrowDown, ArrowRight, ArrowUpRight, AudioLines, Bell, CalendarClock, Check, CheckCheck, Clock3, Cloud, Headphones, LayoutDashboard, ListChecks, Mail, Phone, PhoneIncoming, PhoneMissed, Plus, Settings2, ShieldCheck, SlidersHorizontal, Wrench } from 'lucide-react'
 import MarketingLayout, { MarketingCTA } from '../components/MarketingLayout'
 import PublicPricing from '../components/PublicPricing'
-import { EXTRA_PHONE_NUMBER_MONTHLY_CAD, PII_REDACTION_PER_MINUTE_CAD, SAFETY_GUARDRAILS_PER_MINUTE_CAD, STANDARD_BASE_MONTHLY_CAD, PRO_BASE_MONTHLY_CAD } from '../../netlify/lib/pricing'
+import { productFaqs } from '../seo/routes'
+import { plans } from '../content/plans'
+import { industries } from '../content/industries'
+import { EXTRA_PHONE_NUMBER_MONTHLY_CAD, PII_REDACTION_PER_MINUTE_CAD, SAFETY_GUARDRAILS_PER_MINUTE_CAD } from '../../netlify/lib/pricing'
 
 const examples = [
   { name: 'Answer an enquiry', icon: PhoneIncoming, title: 'A helpful first response.', description: 'Your receptionist answers from the business information we configure together: services, service areas, opening hours and approved answers.', question: 'Do you service furnaces in North York?', answer: 'Yes, North York is in our service area. Could you tell me what’s happening with your furnace?', outcome: 'Service enquiry captured', tag: 'Call handled', status: 'Completed', detail: 'Furnace service · North York', action: 'Review the call', Icon: CheckCheck },
@@ -49,7 +52,7 @@ const capabilities = [
 ]
 
 export default function OurProduct() {
-  return <MarketingLayout title="Our Product" description="Explore Recepta’s AI receptionist for home service businesses: call answering, appointment requests, phone lines, dashboard, plans and transparent pricing.">
+  return <MarketingLayout>
     <section className="marketingContainer marketingProductHero">
       <div className="marketingEyebrow"><span className="marketingPulse" /> THE RECEPTA PRODUCT</div>
       <h1>You’re on the job.<br /><span>We’re on the line.</span></h1>
@@ -59,7 +62,7 @@ export default function OurProduct() {
       <div className="marketingHeroOrbit" aria-hidden="true"><Cloud /><span>Less phone tag.<br />More getting things done.</span></div>
       <ProductPreview />
     </section>
-    <div className="marketingIndustryStrip"><div className="marketingContainer"><span>BUILT AROUND YOUR WORKDAY</span><span>Plumbing</span><span>HVAC</span><span>Electrical</span><span>Cleaning</span><span>Home services</span></div></div>
+    <nav className="marketingIndustryStrip" aria-label="Industries"><div className="marketingContainer"><span>BUILT AROUND YOUR WORKDAY</span>{industries.slice(0, 6).map(industry => <a key={industry.slug} href={`/industries/${industry.slug}`}>{industry.shortName}</a>)}</div></nav>
 
     <section className="marketingContainer marketingSection" id="how-it-works">
       <div className="marketingSectionHead"><span className="marketingEyebrow">ONE CONNECTED FRONT DESK</span><h2>A phone call comes in.<br /><span>The next step comes together.</span></h2><p>A dedicated Recepta number connects your callers with your configured receptionist. The useful details come back to your team.</p></div>
@@ -76,22 +79,14 @@ export default function OurProduct() {
     <section className="marketingContainer marketingSection marketingLinesSection" id="phone-lines"><div><span className="marketingEyebrow">YOUR NUMBERS. ONE WORKSPACE.</span><h2>A front desk<br /><span>without another desk.</span></h2><p>There’s no receptionist hardware to install. Recepta runs in the cloud, and your team uses the dashboard from a browser.</p><ul className="marketingCheckList"><li><Check /> One phone number included in the base service</li><li><Check /> Additional numbers on the same subscription</li><li><Check /> Separate business and AI answering hours</li><li><Check /> Callback tracking when an AI call cannot be accepted</li></ul><p className="marketingFinePrint">Existing-number forwarding depends on your carrier and may carry carrier charges. Number connection and real-call testing are part of onboarding.</p></div><div className="marketingPhoneArtwork"><div className="marketingArtworkGrid" /><div className="marketingPhone"><div className="marketingPhoneNotch" /><span className="marketingSmallLabel">YOUR BUSINESS</span><div className="marketingPhoneAvatar"><PhoneIncoming size={30} /></div><h3>A customer is calling.</h3><p>Let’s make the first hello count.</p><div className="marketingPhoneWave"><AudioLines size={70} strokeWidth={1} /></div><span className="marketingPhonePill"><Cloud size={14} /> Answered by Recepta</span><small>Illustrative call screen</small></div><span className="marketingFloatingNote"><Headphones size={18} /> Set up. Supported. Managed.</span></div></section>
 
     <section className="marketingContainer marketingSection" id="plans"><div className="marketingSectionHead"><span className="marketingEyebrow">TWO PLANS. YOUR WAY OF WORKING.</span><h2>Start with the coverage.<br /><span>Add the depth you need.</span></h2><p>Both plans include setup, ongoing support, one number, and your customer dashboard. Purchased minutes and selected extras are additional.</p></div>
-      <div className="marketingPlans">{[
-        { name: 'Standard', label: 'A HELPFUL FIRST HELLO', price: STANDARD_BASE_MONTHLY_CAD, summary: 'For businesses that need customer calls answered and enquiries captured.', features: ['AI call answering with configured business information', 'Call history and available summaries', 'Business and answering-hour settings', 'Owner email notifications and callback follow-up', 'Usage visibility and eligible paid-period rollover'] },
-        { name: 'Pro', label: 'A MORE COMPLETE INTAKE', price: PRO_BASE_MONTHLY_CAD, summary: 'For teams that also want appointment preferences and detailed intake.', features: ['Everything in Standard', 'Appointment requests alongside call records', 'Your required appointment intake fields', 'Employee availability information for intake', 'Full appointment details in configured owner emails'] },
-      ].map(plan => <article key={plan.name} className={plan.name === 'Pro' ? 'marketingPlan marketingPlanPro' : 'marketingPlan'}><span className="marketingEyebrow">{plan.label}</span><h3>Recepta {plan.name}</h3><div className="marketingPlanPrice">C${plan.price}<span>/ month base</span></div><p>{plan.summary}</p><ul>{plan.features.map(feature => <li key={feature}><Check size={17} />{feature}</li>)}</ul><a className="marketingButton" href="/contact">Discuss {plan.name} <ArrowUpRight size={16} /></a></article>)}</div>
+      <div className="marketingPlans">{plans.map(plan => <article key={plan.name} className={plan.name === 'Pro' ? 'marketingPlan marketingPlanPro' : 'marketingPlan'}><span className="marketingEyebrow">{plan.label}</span><h3>Recepta {plan.name}</h3><div className="marketingPlanPrice">C${plan.price}<span>/ month base</span></div><p>{plan.summary}</p><ul>{plan.features.map(feature => <li key={feature}><Check size={17} />{feature}</li>)}</ul><a className="marketingButton" href="/contact">Discuss {plan.name} <ArrowUpRight size={16} /></a></article>)}</div>
       <p className="marketingPlanNote"><CalendarClock size={18} /> Pro captures appointment requests. Your team confirms availability; a request does not reserve a calendar slot.</p>
       <div className="marketingAddons"><div><span className="marketingEyebrow">MAKE IT FIT</span><h3>The right extras.<br />Clearly priced.</h3></div><article><ShieldCheck size={20} /><h4>PII Redaction</h4><p>Redact supported personal information categories from provider call data.</p><strong>C${PII_REDACTION_PER_MINUTE_CAD.toFixed(3)}<small> / purchased minute</small></strong></article><article><ShieldCheck size={20} /><h4>Safety Guardrails</h4><p>Add supported input and output safeguards to your configured agent.</p><strong>C${SAFETY_GUARDRAILS_PER_MINUTE_CAD.toFixed(3)}<small> / purchased minute</small></strong></article><article><Phone size={20} /><h4>Additional numbers</h4><p>Connect another Recepta number to the same active subscription.</p><strong>C${EXTRA_PHONE_NUMBER_MONTHLY_CAD}<small> / number / month</small></strong></article></div>
       <PublicPricing showModels />
+      <p className="marketingPlanNote"><ArrowRight size={18} /> Want the full breakdown and FAQs? <a className="marketingTextLink" href="/pricing">See the pricing page</a></p>
     </section>
 
-    <section className="marketingContainer marketingSection marketingFaq"><div><span className="marketingEyebrow">A FEW GOOD QUESTIONS</span><h2>Before<br /><span>you say hello.</span></h2></div><div>{[
-      ['Do I need to build the agent myself?', 'No. Recepta is a managed service. We configure your receptionist around your business information, walk through the call experience with you, and support it after launch.'],
-      ['Can I keep my current business number?', 'We can review forwarding from your existing carrier or a supported telephony connection. Your carrier’s capabilities and charges apply. We verify the setup with real calls before you rely on it.'],
-      ['Can Recepta confirm an appointment automatically?', 'The current Pro workflow captures requests and preferred times. Your team checks the schedule and confirms with the customer. Automatic calendar reservations are not included in this workflow.'],
-      ['What happens when I run out of minutes?', 'New AI calls pause when your paid allowance is used. Callback capture is available when caller details are provided. Eligible unused minutes roll into the next paid period, capped at one monthly allowance.'],
-      ['Can I hear it before making a decision?', 'Yes. Book a discovery call and ask for a tailored voice demo. Shared browser demos last up to three minutes; regular customer calls do not have that demo-only cap.'],
-    ].map(([question, answer]) => <details key={question}><summary>{question}<Plus size={18} /></summary><p>{answer}</p></details>)}</div></section>
+    <section className="marketingContainer marketingSection marketingFaq"><div><span className="marketingEyebrow">A FEW GOOD QUESTIONS</span><h2>Before<br /><span>you say hello.</span></h2></div><div>{productFaqs.map(({ q: question, a: answer }) => <details key={question}><summary>{question}<Plus size={18} /></summary><p>{answer}</p></details>)}</div></section>
     <div className="marketingContainer marketingServiceNote"><Wrench size={18} /><p>Need a website as well? Recepta also offers custom website work by separate quote. <a href="/contact">Tell us what you have in mind <ArrowRight size={14} /></a></p></div>
     <MarketingCTA />
   </MarketingLayout>

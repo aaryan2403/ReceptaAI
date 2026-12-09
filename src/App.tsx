@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 import Landing from './components/Landing'
 import PreloadGate from './components/PreloadGate'
 import './App.css'
+import './components/SeoPages.css'
+import { useSeo } from './seo/useSeo'
 
 function App() {
   const [blurred, setBlurred] = useState(false)
+  useSeo()
 
   useEffect(() => {
     const timer = setTimeout(() => setBlurred(true), 100)

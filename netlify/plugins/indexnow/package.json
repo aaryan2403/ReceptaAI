@@ -1,0 +1,6 @@
+{
+  "name": "recepta-indexnow",
+  "private": true,
+  "type": "module",
+  "main": "index.js"
+}
