@@ -33,6 +33,9 @@ export type TurnPlan = {
   deterministicReply: string | null // emergencies skip the model entirely
   safeReply: string // used only if the model's reply fails verification
   allowedText: string // everything the reply may draw facts from (prices, times, numbers)
+  grounding: string | null // a confidently retrieved answer the reply must agree with, else this text is spoken
+  persona: string | null // the agent's own name, which must never be used to address the caller
+  asking: boolean // a task is in progress: the reply must ask for the next detail
 }
 
 export const createDialogueState = (agent: ExperienceAgent): DialogueState => ({
@@ -369,6 +372,7 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
   let completed: CompletedAction | null = null
   let safety: TurnPlan['safety'] = null
   let deterministicReply: string | null = null
+  let grounding: string | null = null
   let safeReply = "I'm sorry, I don't have that detail in front of me. I can have a team member follow up with you."
   let taskTurn = false
   const g = agent.guardrails
@@ -467,18 +471,37 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
       }
     }
 
-    if (/\b(hours?|open|close[sd]?|closing|opening|weekend|saturday|sunday|holiday)\b/.test(hay) && !action) notes.push(`Hours: ${agent.knowledge.hours}`)
+    const asksHours = /\b(hours?|open|close[sd]?|closing|opening|weekend|saturday|sunday|holiday)\b/.test(hay) && !action
+    if (asksHours) notes.push(`Hours: ${agent.knowledge.hours}`)
     if (/\b(where|address|located|location|parking|directions|area|serve|service area)\b/.test(hay)) notes.push(`Location: ${agent.knowledge.location}`)
     const facts = completed || (taskTurn && state.pendingSlot) ? [] : retrieve(agent, text)
     if (facts.length) {
       notes.push(`Relevant info: ${facts.join(' | ')}`)
       if (!taskTurn && !safety) safeReply = facts[0].replace(/^Q: .*? A: /, '').replace(/^Policy: /, '')
     }
+    // A clear FAQ or hours question has one right answer: the reply must agree with it (checked in finaliseReply).
+    if (!taskTurn && !safety && !action) {
+      const faq = facts.find(fact => fact.startsWith('Q: '))
+      const question = faq?.match(/^Q: (.*?) A: /)?.[1] ?? ''
+      const questionTerms = tokens(question).filter(term => !STOPWORDS.has(term))
+      const asked = new Set(tokens(text))
+      if (faq && questionTerms.length && questionTerms.filter(term => asked.has(term)).length / questionTerms.length >= 0.5) {
+        grounding = faq.replace(/^Q: .*? A: /, '')
+      } else if (asksHours) {
+        grounding = `Our hours are ${agent.knowledge.hours.replace(/\.$/, '')}.`
+      }
+      if (grounding) safeReply = grounding
+    }
     if (service && !action) {
       const info = agent.knowledge.services.find(s => s.name === service)
       if (info?.price) {
         notes.push(`${info.name}: ${info.price}${info.duration ? `, ${info.duration}` : ''}.`)
         if (!facts.length && !safety) safeReply = `${info.name} is ${info.price}. Would you like me to book that for you?`
+        // A direct price question about a known service has one right answer.
+        if (!safety && !taskTurn && !grounding && /\b(how much|price|cost|fee|fees|tuition|charge|rate)\b/.test(hay)) {
+          grounding = `${info.name} is ${info.price}${info.duration ? `, ${info.duration}` : ''}.`
+          safeReply = grounding
+        }
       }
     }
   }
@@ -487,7 +510,8 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
   const userContent = notes.length ? `${text}\n\n[Receptionist notes, private: ${notes.join(' ')}]` : text
   const messages: ChatMessage[] = [{ role: 'system', content: buildSystemPrompt(agent) }, ...history, { role: 'user', content: userContent }]
   const allowedText = [messages[0].content, ...history.map(m => m.content), userContent].join(' ')
-  return { messages, notes, safety, completed, mustInclude, fallbackReply, deterministicReply, safeReply, allowedText }
+  return { messages, notes, safety, completed, mustInclude, fallbackReply, deterministicReply, safeReply, allowedText, grounding, persona: personaName(agent),
+    asking: !!state.pendingSlot && !completed && safety === null && deterministicReply === null }
 }
 
 const joinList = (items: string[]) => items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`
@@ -596,9 +620,38 @@ export const verifyReply = (reply: string, plan: Pick<TurnPlan, 'allowedText'>) 
   return { text: kept.join(' '), dropped: sentences.length - kept.length }
 }
 
+const REFUSAL = /\b(can't|cannot|can not|unable to|not able to)\s+(assist|help)\b/i
+const DAY_WORD = /\b(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi
+// Claims that something was booked, reserved, logged or sent. Only true on the turn the engine completes an action.
+const CONFIRM_CLAIM = /\b(has been|have been|is now|is|are|i've|i have|we've|we have|all)\s+(booked|reserved|scheduled|confirmed|logged|submitted|created|sent|set up)\b|\b(your|the) (reference|confirmation|ticket|claim) number is\b/i
+
+const agreesWith = (reply: string, fact: string) => {
+  const key = [...new Set(tokens(fact).filter(word => (word.length > 3 && !STOPWORDS.has(word)) || /\d/.test(word)))]
+  if (!key.length) return true
+  const said = new Set(tokens(reply))
+  return key.filter(word => said.has(word)).length / key.length >= 0.3
+}
+
 export const finaliseReply = (plan: TurnPlan, modelText: string) => {
   if (plan.deterministicReply) return plan.deterministicReply
   let reply = limitSentences(cleanReply(modelText))
+  // The agent's own name is never a way to address the caller ("Sure thing, Riley").
+  if (plan.persona) {
+    const name = plan.persona
+    reply = reply.replace(new RegExp(`(^|[.!?]\\s+)${name},\\s*(\\w)`, 'g'), (_m, lead: string, next: string) => `${lead}${next.toUpperCase()}`)
+      .replace(new RegExp(`,\\s*${name}(?=[.!?,])`, 'g'), '')
+  }
+  // Nothing is confirmed unless the engine completed it this turn.
+  if (!plan.completed) {
+    const sentences = reply.match(/[^.!?]+[.!?]*/g)?.map(part => part.trim()).filter(Boolean) ?? []
+    const kept = sentences.filter(sentence => !CONFIRM_CLAIM.test(sentence))
+    if (kept.length !== sentences.length) reply = kept.length ? `${kept.join(' ')}${kept.join(' ').includes('?') ? '' : ` ${plan.safeReply}`}` : plan.safeReply
+  }
+  // Refusing an ordinary request is never right; real limits are handled by the guardrails.
+  if (!plan.safety) {
+    const sentences = reply.match(/[^.!?]+[.!?]*/g)?.map(part => part.trim()).filter(Boolean) ?? []
+    reply = sentences.filter(sentence => !REFUSAL.test(sentence)).join(' ')
+  }
   const verified = verifyReply(reply, plan)
   // Keep the model's words when most of the reply survives; otherwise use the safe reply for this turn.
   reply = verified.dropped && (!verified.text || verified.text.split(/\s+/).length < 4) ? plan.safeReply : verified.text
@@ -609,6 +662,15 @@ export const finaliseReply = (plan: TurnPlan, modelText: string) => {
     if (!declined || reply.split(/\s+/).length > 45) reply = RESTRICTED_FALLBACK
   }
   if (!reply) reply = plan.fallbackReply || plan.safeReply
+  // Mid-task, the caller must hear the next question (for example the open times).
+  if (plan.asking && !reply.includes('?')) reply = `${reply} ${plan.safeReply}`.trim()
+  if (plan.grounding && !agreesWith(reply, plan.grounding)) reply = plan.grounding
+  if (plan.completed?.kind === 'booking') {
+    // A confirmation must name the booked day, not a different one ("today" for a "Tomorrow" slot).
+    const booked = new Set((plan.completed.summary.match(DAY_WORD) ?? []).map(day => day.toLowerCase()))
+    const said = (reply.match(DAY_WORD) ?? []).map(day => day.toLowerCase())
+    if (booked.size && said.some(day => !booked.has(day) && !(day === 'tonight' && booked.has('today')))) reply = plan.completed.summary
+  }
   const squash = (value: string) => value.replace(/[\s-]/g, '').toLowerCase()
   const missing = plan.mustInclude.filter(item => !squash(reply).includes(squash(item.fact)))
   if (plan.completed?.kind === 'lookup' && !missing.length) {
@@ -621,7 +683,13 @@ export const finaliseReply = (plan: TurnPlan, modelText: string) => {
     // If the reply misses the core details, give the full confirmation; otherwise add just the missing sentence.
     const additions = [...new Set(missing.map(item => item.sentence))]
     const full = additions.includes(plan.fallbackReply) ? [plan.fallbackReply] : additions
-    reply = `${reply.replace(/\s*[^.!?]*\?$/, '').trim()} ${full.join(' ')}`.trim()
+    // When the model missed the core details, the official confirmation replaces its version; only a short
+    // acknowledgement ("Sure thing!") is kept, so nothing contradicts or repeats the confirmation.
+    const opener = (reply.match(/[^.!?]+[.!?]*/g) ?? [])[0]?.trim() ?? ''
+    const base = full.includes(plan.fallbackReply)
+      ? (opener.split(/\s+/).length <= 6 && !CONFIRM_CLAIM.test(opener) && !/\b(book|booked|reserved|reference|today|tomorrow|now)\b/i.test(opener) ? opener : '')
+      : reply
+    reply = `${base.replace(/\s*[^.!?]*\?$/, '').trim()} ${full.join(' ')}`.trim()
   }
   return reply
 }

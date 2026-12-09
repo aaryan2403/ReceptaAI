@@ -32,7 +32,8 @@ export type SessionApi = {
 
 type Options = { agent: ExperienceAgent; settings: ExperienceSettings; device: DeviceReport; plan: EnginePlan; api: SessionApi }
 
-const GENERATION_TIMEOUT_MS = 25_000
+// The CPU fallback is labelled as slower, so it gets longer before the engine answers on the model's behalf.
+const GENERATION_TIMEOUT_MS = { webgpu: 25_000, cpu: 45_000 } as const
 let sessionCounter = 0
 
 export class ExperienceSession {
@@ -218,7 +219,8 @@ export class ExperienceSession {
     let raw = ''
     if (!plan.deterministicReply) {
       this.abort = new AbortController()
-      const timeout = window.setTimeout(() => this.abort?.abort(), GENERATION_TIMEOUT_MS)
+      let timedOut = false
+      const timeout = window.setTimeout(() => { timedOut = true; this.abort?.abort() }, GENERATION_TIMEOUT_MS[this.options.plan.mode === 'cpu' ? 'cpu' : 'webgpu'])
       const pendingId = this.addEntry({ role: 'agent', text: '', pending: true })
       try {
         raw = await this.model.generate(plan.messages, delta => {
@@ -238,6 +240,11 @@ export class ExperienceSession {
       } finally {
         window.clearTimeout(timeout)
         this.abort = null
+      }
+      if (timedOut) raw = '' // a cut-off fragment is not used; the engine answers from the business data instead
+      if (timedOut && !this.ended && token === this.turnToken) {
+        // Say so rather than pass the fallback off as the model's reply.
+        this.set({ notice: 'The AI model is running slowly on this device, so that answer came straight from the business information.' })
       }
       this.set({ transcript: this.snapshot.transcript.filter(entry => entry.id !== pendingId) })
     }

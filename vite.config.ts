@@ -10,6 +10,8 @@ export default defineConfig(({ isSsrBuild }) => ({
       },
     }),
   ],
+  // AI Experience Centre workers are module workers (they lazy-load model runtimes with dynamic import).
+  worker: { format: 'es' },
   build: isSsrBuild
     ? { copyPublicDir: false, emptyOutDir: true }
     : {

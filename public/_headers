@@ -1,6 +1,9 @@
 # Fingerprinted build assets never change; cache them for a year.
+# COEP: workers started by the cross-origin-isolated AI Experience Centre must carry it themselves.
+# It is ignored for ordinary scripts, styles and images, so other pages are unaffected.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Embedder-Policy: credentialless
 
 /brand/*
   Cache-Control: public, max-age=604800

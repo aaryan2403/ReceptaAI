@@ -55,6 +55,17 @@ export interface LocalLanguageModel {
 
 let webllm: { modelId: string; engine: Promise<WebWorkerMLCEngine> } | null = null
 
+// Resolve as soon as the signal aborts, even if the engine is stuck mid-computation and never yields again.
+// The engine is asked to stop; whatever it produced so far is used.
+const untilAborted = (work: Promise<void>, signal: AbortSignal, stop: () => void) => {
+  if (signal.aborted) { stop(); return Promise.resolve() }
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => { stop(); resolve() }
+    signal.addEventListener('abort', onAbort, { once: true })
+    work.then(resolve, error => (signal.aborted ? resolve() : reject(error))).finally(() => signal.removeEventListener('abort', onAbort))
+  })
+}
+
 // Is a WebLLM model fully downloaded? Reads WebLLM's own Cache Storage directly, so checking does not pull the
 // multi-megabyte WebLLM library into the page. Mirrors hasModelInCache: the tensor index plus every shard it lists.
 export const isModelCached = async (modelId: string) => {
@@ -102,20 +113,16 @@ const loadWebLLM = async (modelId: string, onProgress: ProgressFn): Promise<Loca
   return {
     id: modelId,
     async generate(messages, onToken, signal) {
-      const abort = () => engine.interruptGenerate()
-      signal.addEventListener('abort', abort)
-      try {
+      let text = ''
+      const work = (async () => {
         const stream = await engine.chat.completions.create({ messages, stream: true, max_tokens: 90, temperature: 0.4, top_p: 0.9, frequency_penalty: 0.2 })
-        let text = ''
         for await (const chunk of stream) {
           const delta = chunk.choices[0]?.delta?.content ?? ''
-          if (delta) { text += delta; onToken(delta) }
+          if (delta && !signal.aborted) { text += delta; onToken(delta) }
           if (signal.aborted) break
         }
-        return text
-      } finally {
-        signal.removeEventListener('abort', abort)
-      }
+      })()
+      return untilAborted(work, signal, () => engine.interruptGenerate()).then(() => text)
     },
   }
 }
@@ -128,14 +135,11 @@ const loadCpuModel = async (onProgress: ProgressFn): Promise<LocalLanguageModel>
   return {
     id: CPU_MODEL.id,
     async generate(messages, onToken, signal) {
-      const abort = () => onnx().post({ type: 'interrupt' })
-      signal.addEventListener('abort', abort)
-      try {
-        const reply = await onnx().call({ type: 'generate', messages, maxTokens: 70 }, event => { if (event.type === 'token' && !signal.aborted) onToken(String(event.text)) })
-        return String(reply.text ?? '')
-      } finally {
-        signal.removeEventListener('abort', abort)
-      }
+      let text = ''
+      const work = onnx().call({ type: 'generate', messages, maxTokens: 70 }, event => {
+        if (event.type === 'token' && !signal.aborted) { text += String(event.text); onToken(String(event.text)) }
+      }).then(reply => { if (!signal.aborted) text = String(reply.text ?? text) })
+      return untilAborted(work, signal, () => onnx().post({ type: 'interrupt' })).then(() => text)
     },
   }
 }

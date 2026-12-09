@@ -223,3 +223,48 @@ test('a bare hour picks the matching offered time and the caller is never gender
   assert.match(done.plan.completed?.ref ?? '', /^PLB-\d{4}$/)
   assert.equal(d.cleanReply('Thanks, Mr. Okafor. You are booked.'), 'Thanks, Okafor. You are booked.')
 })
+
+test('replies are checked: persona name, false confirmations, grounded answers, booked day', () => {
+  const plumbing = agents.plumbing
+  const plan = d.planTurn(plumbing, d.createDialogueState(plumbing), 'how much is drain cleaning')
+  assert.doesNotMatch(d.finaliseReply(plan, 'Sure thing, Riley. Drain cleaning is $189 including the first hour.'), /Riley/)
+
+  const mid = converse('dental', ['ok book me an emergency exam today']).last
+  assert.equal(mid.completed, null)
+  const claimed = d.finaliseReply(mid, 'Got it! Your appointment has been booked with our dentist.')
+  assert.doesNotMatch(claimed, /has been booked/)
+  assert.match(claimed, /\?$/)
+
+  const financing = d.planTurn(plumbing, d.createDialogueState(plumbing), 'do you guys offer financing')
+  assert.ok(financing.grounding, 'financing FAQ should ground the answer')
+  assert.equal(d.finaliseReply(financing, 'Absolutely, we offer great loans for everyone.'), financing.grounding)
+
+  const health = agents.healthcare
+  const hours = d.planTurn(health, d.createDialogueState(health), 'what are your hours on saturday')
+  assert.match(d.finaliseReply(hours, 'Yes, we accept new patients on a waitlist.'), /Saturday 9:00 AM/)
+
+  const { last } = converse('plumbing', ['my sink is clogged', 'can you send someone tomorrow', 'eleven works', 'sarah connor'])
+  assert.ok(last.completed)
+  const wrongDay = d.finaliseReply(last, `You're booked for a drain cleaning today at 11:00 AM. Your reference number is ${last.completed.ref}.`)
+  assert.match(wrongDay, /Tomorrow 11:00 AM/)
+})
+
+test('mid-task replies keep the next question; refusals and duplicate confirmations are removed', () => {
+  const offer = converse('plumbing', ['my kitchen sink is leaking, can someone come out tomorrow']).last
+  assert.ok(offer.asking)
+  const reply = d.finaliseReply(offer, "I'm sorry. I can't assist with that task now.")
+  assert.doesNotMatch(reply, /can't assist/)
+  assert.match(reply, /Tomorrow 11:00 AM/)
+
+  const { last } = converse('plumbing', ['my kitchen sink is leaking, can someone come out tomorrow', 'tomorrow at 11 works, my name is sam carter'])
+  assert.ok(last.completed)
+  const done = d.finaliseReply(last, "Yes, I've booked a leak repair visit for tomorrow under Sam Carter. Please let me know if anything else is needed.")
+  assert.equal(done.match(/booked/gi)?.length, 1, done)
+  assert.match(done, new RegExp(last.completed.ref))
+})
+
+test('an appended confirmation keeps only a short acknowledgement from the model', () => {
+  const { last } = converse('plumbing', ['my kitchen sink is leaking, can someone come out tomorrow', 'tomorrow at 11 works, my name is sam carter'])
+  const reply = d.finaliseReply(last, "Sure thing! We'll be here right away. Please go ahead and book the appointment.")
+  assert.equal(reply, `Sure thing! ${last.completed.summary}`)
+})

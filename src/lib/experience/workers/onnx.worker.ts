@@ -4,6 +4,11 @@ import { env, pipeline, TextStreamer, type AutomaticSpeechRecognitionPipeline, t
 
 env.allowLocalModels = false
 env.useBrowserCache = true
+// Use every core we are allowed when the page is cross-origin isolated (threads need SharedArrayBuffer);
+// leave one core for the page so the UI and audio stay smooth.
+if (env.backends.onnx.wasm && self.crossOriginIsolated) {
+  env.backends.onnx.wasm.numThreads = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1))
+}
 
 type Request =
   | { id: number; type: 'load-whisper'; model: string }
