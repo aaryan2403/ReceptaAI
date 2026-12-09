@@ -621,7 +621,7 @@ export const cleanReply = (raw: string) => raw
   .trim()
 
 export const limitSentences = (text: string, max = 3) => {
-  const sentences = text.match(/[^.!?]+[.!?]+["')]*|[^.!?]+$/g) ?? [text]
+  const sentences = text.match(/(?:\d\.\d|[^.!?])+[.!?]+["')]*|(?:\d\.\d|[^.!?])+$/g) ?? [text]
   return sentences.slice(0, max).map(sentence => sentence.trim()).join(' ')
 }
 
@@ -646,7 +646,7 @@ export const unsupportedFacts = (sentence: string, allowedText: string) => {
 }
 
 export const verifyReply = (reply: string, plan: Pick<TurnPlan, 'allowedText'>) => {
-  const sentences = reply.match(/[^.!?]+[.!?]*/g)?.map(part => part.trim()).filter(Boolean) ?? []
+  const sentences = splitSentences(reply)
   const kept = sentences.filter(sentence => !SENSITIVE_REQUEST.test(sentence) && !META.test(sentence) && !unsupportedFacts(sentence, plan.allowedText).length)
   return { text: kept.join(' '), dropped: sentences.length - kept.length }
 }
@@ -655,6 +655,18 @@ const REFUSAL = /\b(can't|cannot|can not|unable to|not able to)\s+(assist|help)\
 const DAY_WORD = /\b(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi
 // Claims that something was booked, reserved, logged or sent. Only true on the turn the engine completes an action.
 const CONFIRM_CLAIM = /\b(has been|have been|is now|is|are|i've|i have|we've|we have|all)\s+(booked|reserved|scheduled|confirmed|logged|submitted|created|sent|set up)\b|\b(your|the) (reference|confirmation|ticket|claim) number is\b/i
+
+// Splits text into sentences without breaking decimals such as "$4.95". No lookbehind: older iOS Safari cannot parse it.
+export const splitSentences = (text: string) =>
+  text.match(/(?:\d\.\d|[^.!?])+[.!?]*["')]*/g)?.map(part => part.trim()).filter(Boolean) ?? []
+
+// Words that change what a fact means ("waived with a $3,000 balance"); a reply must not drop them.
+const QUALIFIERS = ['waived', 'not', 'no', 'never', 'only', 'except', 'excluding', 'unless', 'free', 'without']
+const dropsQualifier = (reply: string, fact: string) => {
+  const words = (text: string) => new Set(text.toLowerCase().match(/[a-z]+/g) ?? [])
+  const inFact = words(fact), inReply = words(reply)
+  return QUALIFIERS.some(word => inFact.has(word) && !inReply.has(word))
+}
 
 const agreesWith = (reply: string, fact: string) => {
   const key = [...new Set(tokens(fact).filter(word => (word.length > 3 && !STOPWORDS.has(word)) || /\d/.test(word)))]
@@ -674,13 +686,13 @@ export const finaliseReply = (plan: TurnPlan, modelText: string) => {
   }
   // Nothing is confirmed unless the engine completed it this turn.
   if (!plan.completed) {
-    const sentences = reply.match(/[^.!?]+[.!?]*/g)?.map(part => part.trim()).filter(Boolean) ?? []
+    const sentences = splitSentences(reply)
     const kept = sentences.filter(sentence => !CONFIRM_CLAIM.test(sentence))
     if (kept.length !== sentences.length) reply = kept.length ? `${kept.join(' ')}${kept.join(' ').includes('?') ? '' : ` ${plan.safeReply}`}` : plan.safeReply
   }
   // Refusing an ordinary request is never right; real limits are handled by the guardrails.
   if (!plan.safety) {
-    const sentences = reply.match(/[^.!?]+[.!?]*/g)?.map(part => part.trim()).filter(Boolean) ?? []
+    const sentences = splitSentences(reply)
     reply = sentences.filter(sentence => !REFUSAL.test(sentence)).join(' ')
   }
   const verified = verifyReply(reply, plan)
@@ -697,7 +709,7 @@ export const finaliseReply = (plan: TurnPlan, modelText: string) => {
   if (plan.asking && !reply.includes('?')) reply = `${reply} ${plan.safeReply}`.trim()
   if (plan.asking && plan.askPattern) {
     // "How may I help?" is not the question the task needs: keep the statements, ask the real question.
-    const sentences = reply.match(/[^.!?]+[.!?]*/g)?.map(part => part.trim()).filter(Boolean) ?? []
+    const sentences = splitSentences(reply)
     const asks = new RegExp(plan.askPattern, 'i')
     const timeQuestion = plan.safeReply.includes('Which works best')
     const ok = timeQuestion ? asks.test(reply) : sentences.some(sentence => sentence.endsWith('?') && asks.test(sentence))
@@ -706,13 +718,13 @@ export const finaliseReply = (plan: TurnPlan, modelText: string) => {
   if (plan.picked && !reply.includes(plan.picked)) {
     const clock = plan.picked.match(/\d{1,2}:\d\d/)?.[0] ?? plan.picked
     if (!reply.includes(clock)) {
-      const sentences = reply.match(/[^.!?]+[.!?]*/g)?.map(part => part.trim()).filter(Boolean) ?? []
+      const sentences = splitSentences(reply)
       const at = sentences.findIndex(sentence => sentence.endsWith('?'))
       sentences.splice(at === -1 ? sentences.length : at, 0, plan.picked)
       reply = sentences.join(' ')
     }
   }
-  if (plan.grounding && !agreesWith(reply, plan.grounding)) reply = plan.grounding
+  if (plan.grounding && (!agreesWith(reply, plan.grounding) || dropsQualifier(reply, plan.grounding))) reply = plan.grounding
   if (plan.completed?.kind === 'booking') {
     // A confirmation must name the booked day, not a different one ("today" for a "Tomorrow" slot).
     const booked = new Set((plan.completed.summary.match(DAY_WORD) ?? []).map(day => day.toLowerCase()))
@@ -733,7 +745,7 @@ export const finaliseReply = (plan: TurnPlan, modelText: string) => {
     const full = additions.includes(plan.fallbackReply) ? [plan.fallbackReply] : additions
     // When the model missed the core details, the official confirmation replaces its version; only a short
     // acknowledgement ("Sure thing!") is kept, so nothing contradicts or repeats the confirmation.
-    const opener = (reply.match(/[^.!?]+[.!?]*/g) ?? [])[0]?.trim() ?? ''
+    const opener = splitSentences(reply)[0] ?? ''
     const base = full.includes(plan.fallbackReply)
       ? (opener.split(/\s+/).length <= 6 && !CONFIRM_CLAIM.test(opener) && !/\b(book|booked|reserved|reference|today|tomorrow|now)\b/i.test(opener) ? opener : '')
       : reply

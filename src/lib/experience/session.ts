@@ -2,7 +2,7 @@
 // and guarantees cleanup (microphone released, speech and audio stopped) however the session ends.
 import type { ExperienceAgent, ExperienceSettings } from './types'
 import type { DeviceReport, EnginePlan } from './capabilities'
-import { commitTurn, createDialogueState, finaliseReply, planTurn, type DialogueState } from './dialogue'
+import { commitTurn, createDialogueState, finaliseReply, planTurn, splitSentences, type DialogueState } from './dialogue'
 import { loadKokoro, loadLanguageModel, loadWhisper, type LocalLanguageModel } from './runtime'
 import { BrowserRecognizer, BrowserSpeaker, describeMicError, KokoroSpeaker, Microphone, WhisperRecognizer, type Recognizer, type Speaker } from './speech'
 
@@ -263,7 +263,7 @@ export class ExperienceSession {
     this.set({ phase: 'speaking' })
     const token = this.turnToken
     // Speak sentence by sentence: lower latency and avoids browser limits on long utterances.
-    const sentences = text.match(/[^.!?]+[.!?]*/g)?.map(part => part.trim()).filter(Boolean) ?? [text]
+    const sentences = splitSentences(text)
     for (const sentence of sentences) {
       if (this.ended || token !== this.turnToken) return
       try { await this.speaker.speak(sentence) } catch { /* keep going; the transcript has the text */ }

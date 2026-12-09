@@ -295,3 +295,13 @@ test('mid-task, the reply must ask for the pending detail and name a time picked
   const times = converse('plumbing', ['book a drain cleaning']).last
   assert.match(d.finaliseReply(times, 'Sure! When would you like us to come?'), /Today 2:00 PM.*Which works best for you\?$/)
 })
+
+test('decimals survive the reply checks and a dropped condition falls back to the exact fact', () => {
+  assert.deepEqual(d.splitSentences('It is $4.95 a month. Is that ok? Yes'), ['It is $4.95 a month.', 'Is that ok?', 'Yes'])
+  const plan = d.planTurn(agents.banking, d.createDialogueState(agents.banking), 'what are your chequing account fees')
+  assert.ok(plan.grounding, 'FAQ grounding expected')
+  const exact = 'The Everyday account is $4.95 a month, waived with a $3,000 minimum balance.'
+  assert.equal(d.finaliseReply(plan, exact), exact)
+  // "waived" is the point of the answer; a reply that turns it into a requirement is replaced.
+  assert.equal(d.finaliseReply(plan, 'The fee for an everyday account is $4.95 per month, which includes a $3,000 minimum deposit requirement.'), plan.grounding)
+})
