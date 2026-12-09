@@ -20,9 +20,12 @@
     "test:seo": "node --test tests/seo*.test.mjs tests/indexnow*.test.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "@mlc-ai/web-llm": "^0.2.89",
     "@supabase/supabase-js": "^2.57.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "kokoro-js": "^1.2.1",
     "lottie-web": "^5.13.0",
     "lucide-react": "^0.563.0",
     "ogl": "^1.0.11",
