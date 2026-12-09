@@ -1,4 +1,10 @@
-# Only declares the local IndexNow build plugin. Build command, publish directory, functions and
-# environment variables continue to come from the Netlify UI settings.
+# Declares the local IndexNow build plugin and the production GA4 ID. Build command, publish directory, functions and
+# other environment variables continue to come from the Netlify UI settings.
 [[plugins]]
   package = "/netlify/plugins/indexnow"
+
+# Google Analytics 4 measurement ID (public by design: it appears in the page source of any GA site).
+# Production only, so deploy previews and branch deploys never send test traffic. Nothing loads until a
+# visitor accepts analytics in the consent banner (src/lib/analytics.ts).
+[context.production.environment]
+  VITE_GA4_MEASUREMENT_ID = "G-0TH4Y86JX6"
