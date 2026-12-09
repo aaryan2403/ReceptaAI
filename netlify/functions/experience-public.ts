@@ -6,6 +6,8 @@ import { handleCustomerExperience, visitorKey } from '../lib/experienceApi'
 // customer dashboard. Visitors are counted by a hashed IP address for the daily limit; the raw address is never
 // stored. Voice and language processing run in the visitor's browser; this endpoint never sees audio or transcripts.
 export default async (request: Request, context: { ip?: string } = {}) => {
+  // Off unless explicitly enabled: the public demo is paused until the replacement voice engine is approved.
+  if (process.env.EXPERIENCE_PUBLIC_ENABLED !== 'true') return json(503, { error: 'The AI Experience Centre is temporarily unavailable.' })
   try {
     const { SUPABASE_URL, SUPABASE_SECRET_KEY } = process.env
     if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) throw new Error('Server configuration is missing.')

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { Menu, X } from 'lucide-react'
 import { CalendarIcon } from './icons'
-import { PUBLIC_EXPERIENCE_PATH } from '../lib/experience/paths'
+import { PUBLIC_EXPERIENCE_ENABLED, PUBLIC_EXPERIENCE_PATH } from '../lib/experience/paths'
 import './Marketing.css'
 
 export default function Navbar({ onBook }: { onBook: () => void }) {
@@ -19,7 +19,7 @@ export default function Navbar({ onBook }: { onBook: () => void }) {
         <div className={`marketingNavGroup ${open ? 'marketingNavGroupOpen' : ''}`} id="public-navigation">
         <nav className="marketingNavLinks" aria-label="Main navigation">
           {/* A full page load: the free demo page needs its own isolation headers for the on-device AI. */}
-          <a href={PUBLIC_EXPERIENCE_PATH} className={pathname === PUBLIC_EXPERIENCE_PATH ? 'active navExperienceLink' : 'navExperienceLink'} aria-current={pathname === PUBLIC_EXPERIENCE_PATH ? 'page' : undefined}>AI Experience Centre</a>
+          {PUBLIC_EXPERIENCE_ENABLED && <a href={PUBLIC_EXPERIENCE_PATH} className={pathname === PUBLIC_EXPERIENCE_PATH ? 'active navExperienceLink' : 'navExperienceLink'} aria-current={pathname === PUBLIC_EXPERIENCE_PATH ? 'page' : undefined}>AI Experience Centre</a>}
           <NavLink to="/our-product" onClick={() => setOpen(false)}>Our Product</NavLink>
           <NavLink to="/industries" onClick={() => setOpen(false)}>Industries</NavLink>
           <NavLink to="/pricing" onClick={() => setOpen(false)}>Pricing</NavLink>

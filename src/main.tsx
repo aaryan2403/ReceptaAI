@@ -5,6 +5,7 @@ import './index.css'
 
 import { notFoundRoute, publicRoutes } from './routes/publicRoutes'
 import ConsentBanner from './components/ConsentBanner'
+import { PUBLIC_EXPERIENCE_ENABLED } from './lib/experience/paths'
 
 // Private app pages are code-split: marketing visitors never download dashboard, admin or Supabase code.
 const Login = lazy(() => import('./pages/Login.tsx'))
@@ -35,8 +36,8 @@ const app = (
 
           {/* Client-only pages, served from the noindex app shell */}
           <Route path="/demo" element={<Demo />} />
-          <Route path="/ai-experience-centre" element={<ExperienceCentre variant="public" />} />
-          <Route path="/try-ai" element={<Navigate to="/ai-experience-centre" replace />} />
+          <Route path="/ai-experience-centre" element={PUBLIC_EXPERIENCE_ENABLED ? <ExperienceCentre variant="public" /> : <Navigate to="/" replace />} />
+          <Route path="/try-ai" element={<Navigate to={PUBLIC_EXPERIENCE_ENABLED ? '/ai-experience-centre' : '/'} replace />} />
           <Route path="/login" element={<Login />} />
           <Route path="/reset-password" element={<ResetPassword />} />
 
