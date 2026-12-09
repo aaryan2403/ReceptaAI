@@ -257,3 +257,12 @@
     align-self: stretch;
   }
 }
+
+/* Public page (no account): the Centre inside the marketing site's navigation and footer. */
+.xpPublic { max-width: 1240px; margin: 0 auto; padding-top: 96px; } /* clears the fixed site navigation */
+.xpPublic .xpPublicMain { padding: 40px 32px 64px; }
+.xpPublic .xpPublicMain::before { display: none; }
+@media (max-width: 720px) {
+  .xpPublic { padding-top: 72px; }
+  .xpPublic .xpPublicMain { padding: 24px 16px 48px; }
+}

@@ -8,8 +8,13 @@ const authHeaders = async () => {
   return { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }
 }
 
+// The public page (no account) uses its own endpoint and sends no sign-in token.
+const PUBLIC_ENDPOINT = '/.netlify/functions/experience-public'
+const CUSTOMER_ENDPOINT = '/.netlify/functions/experience'
+
 const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
-  const response = await fetch(path, { ...init, headers: { ...(await authHeaders()), ...(init.headers ?? {}) } })
+  const headers = path === PUBLIC_ENDPOINT ? { 'Content-Type': 'application/json' } : await authHeaders()
+  const response = await fetch(path, { ...init, headers: { ...headers, ...(init.headers ?? {}) } })
   const body = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(body?.error || 'Request failed. Please try again.')
   return body as T
@@ -17,24 +22,27 @@ const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
 
 export type ExperienceCatalog = { agents: ExperienceAgent[]; settings: ExperienceSettings; remaining: number }
 
-export const loadCatalog = () => call<ExperienceCatalog>('/.netlify/functions/experience')
+export const loadCatalog = (publicMode = false) => call<ExperienceCatalog>(publicMode ? PUBLIC_ENDPOINT : CUSTOMER_ENDPOINT)
 
 const post = <T>(path: string, body: unknown) => call<T>(path, { method: 'POST', body: JSON.stringify(body) })
 
-export const customerSessionApi = (agentId: string, deviceClass: string, browser: string, onRemaining: (n: number) => void): SessionApi => ({
+export const customerSessionApi = (agentId: string, deviceClass: string, browser: string, onRemaining: (n: number) => void, publicMode = false): SessionApi => {
+  const endpoint = publicMode ? PUBLIC_ENDPOINT : CUSTOMER_ENDPOINT
+  return {
   async start() {
-    const result = await post<{ sessionId: string; sessionSeconds: number; remaining: number }>('/.netlify/functions/experience', { op: 'start', agentId, deviceClass, browser })
+    const result = await post<{ sessionId: string; sessionSeconds: number; remaining: number }>(endpoint, { op: 'start', agentId, deviceClass, browser })
     onRemaining(result.remaining)
     return { sessionId: result.sessionId, sessionSeconds: result.sessionSeconds }
   },
   async ready(sessionId, details) {
-    if (sessionId) await post('/.netlify/functions/experience', { op: 'ready', sessionId, ...details })
+    if (sessionId) await post(endpoint, { op: 'ready', sessionId, ...details })
   },
   end(sessionId, details) {
     if (!sessionId) return
-    void post('/.netlify/functions/experience', { op: 'end', sessionId, ...details }).catch(() => undefined)
+    void post(endpoint, { op: 'end', sessionId, ...details }).catch(() => undefined)
   },
-})
+  }
+}
 
 // Admin "Test agent" sessions run the same engine but are not counted in customer usage statistics.
 export const adminTestSessionApi = (sessionSeconds: number): SessionApi => ({

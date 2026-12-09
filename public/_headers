@@ -36,6 +36,9 @@
 /admin/experience
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
+/ai-experience-centre
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
 
 /seo-manifest.json
   X-Robots-Tag: noindex

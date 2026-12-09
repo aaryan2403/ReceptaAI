@@ -22,7 +22,7 @@
 .marketingSmallLabel { color:#8b9c90; font-size:9px; font-weight:600; letter-spacing:.13em; }
 .marketingNavGroup { display:flex; align-items:center; gap:38px; }
 .marketingNavLinks { display:flex; align-items:center; gap:27px; }
-.marketingNavLinks a { font-size:12px; font-weight:500; color:#c6cfc8; transition:color .2s; }
+.marketingNavLinks a { font-size:12px; font-weight:500; color:#c6cfc8; transition:color .2s; white-space:nowrap; }
 .marketingNavLinks a:hover,.marketingNavLinks a.active { color:#81e7a6; }
 .marketingNavLinks a.active::after { content:''; display:block; height:2px; background:#81e7a6; margin-top:5px; }
 .marketingMenuToggle { display:none; color:#edf0e9; background:none; border:0; cursor:pointer; }
@@ -266,6 +266,12 @@
  .marketingHeroOrbit { right:0; width:180px; height:180px; top:220px; }.marketingHeroOrbit>span { font-size:11px; }
  .marketingContainer { width:calc(100% - 72px); }.marketingAddons { grid-template-columns:1fr 1fr; gap:35px; }.marketingAddons article { padding-left:0; border:0; }
  .marketingLinesSection,.marketingStory,.marketingContactAgenda,.marketingFounder { gap:45px; }
+}
+/* Room for the AI Experience Centre link on small laptops and tablets in landscape. */
+@media (min-width:961px) and (max-width:1040px) { .marketingNavGroup { gap:14px; }.marketingNavLinks { gap:12px; }.navMinimalActions { gap:8px; } }
+/* Below 961px the links no longer fit on one row: use the menu button (same rules as phones). */
+@media (min-width:801px) and (max-width:960px) {
+ .navMinimalInner { padding-inline:24px; }.marketingMenuToggle { display:block; }.marketingNavGroup { display:none; position:absolute; top:100%; left:0; right:0; background:#0e1812; border-bottom:1px solid #3b5543; padding:25px; }.marketingNavGroupOpen { display:flex; flex-direction:column; align-items:stretch; gap:25px; }.marketingNavLinks { flex-direction:column; align-items:stretch; gap:0; }.marketingNavLinks a { font-size:15px; padding:14px 0; border-bottom:1px solid #2c4032; }.marketingNavLinks a.active::after { display:none; }.marketingNavGroup .navMinimalActions { justify-content:space-between; }.marketingNavGroup .btn { padding:12px 17px; font-size:12px; }
 }
 @media (max-width:800px) {
  .navMinimalInner { padding-inline:24px; }.marketingMenuToggle { display:block; }.marketingNavGroup { display:none; position:absolute; top:100%; left:0; right:0; background:#0e1812; border-bottom:1px solid #3b5543; padding:25px; }.marketingNavGroupOpen { display:flex; flex-direction:column; align-items:stretch; gap:25px; }.marketingNavLinks { flex-direction:column; align-items:stretch; gap:0; }.marketingNavLinks a { font-size:15px; padding:14px 0; border-bottom:1px solid #2c4032; }.marketingNavLinks a.active::after { display:none; }.marketingNavGroup .navMinimalActions { justify-content:space-between; }.marketingNavGroup .btn { padding:12px 17px; font-size:12px; }

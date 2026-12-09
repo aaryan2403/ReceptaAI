@@ -1,4 +1,6 @@
+import { Sparkles } from 'lucide-react'
 import { CalendarIcon, ArrowRightIcon } from './icons'
+import { PUBLIC_EXPERIENCE_PATH } from '../lib/experience/paths'
 
 export default function Hero({ onBook }: { onBook: () => void }) {
   return (
@@ -23,7 +25,12 @@ export default function Hero({ onBook }: { onBook: () => void }) {
           </p>
 
           <div className="heroNewCtas">
-            <button className="btn btnPrimary btnLg" type="button" onClick={onBook}>
+            <a className="btn btnPrimary btnLg heroTryAi" href={PUBLIC_EXPERIENCE_PATH}>
+              <Sparkles size={18} aria-hidden="true" />
+              Try Our AI — Free
+            </a>
+
+            <button className="btn btnOutline btnLg" type="button" onClick={onBook}>
               <CalendarIcon size={18} />
               Book a Demo
             </button>

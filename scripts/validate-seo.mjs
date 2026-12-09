@@ -52,7 +52,7 @@ export const internalLinks = html => all(html, /<a\s[^>]*href="(\/[^"#?]*)[^"]*"
 const routeExists = (dist, href) => {
   if (href === '/') return existsSync(join(dist, 'index.html'))
   const clean = href.replace(/\/$/, '')
-  if (/^\/(login|reset-password|demo|dashboard|admin)(\/|$)/.test(clean)) return true // app shell routes
+  if (/^\/(login|reset-password|demo|dashboard|admin|ai-experience-centre|try-ai)(\/|$)/.test(clean)) return true // app shell routes
   if (clean === '/product') return true // 301 alias
   return existsSync(join(dist, `${clean.slice(1)}.html`)) || existsSync(join(dist, clean.slice(1)))
 }

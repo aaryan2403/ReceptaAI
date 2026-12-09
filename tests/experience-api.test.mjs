@@ -148,3 +148,27 @@ test('rejects malformed requests', async () => {
   assert.equal((await customer('DELETE')).status, 405)
   assert.equal((await admin('POST', { op: 'toggle', id: 'x', enabled: true })).status, 400)
 })
+
+test('visitors without an account are identified by a hashed IP, never by the raw address', () => {
+  const headers = new Headers({ 'x-nf-client-connection-ip': '203.0.113.9' })
+  assert.equal(api.visitorKey(new Request('https://x.test', { headers }), {}), 'visitor:203.0.113.9')
+  assert.equal(api.visitorKey(new Request('https://x.test'), { ip: '198.51.100.4' }), 'visitor:198.51.100.4')
+  assert.equal(api.visitorKey(new Request('https://x.test'), {}), null)
+  const hash = api.experienceUserHash('visitor:203.0.113.9', 'test-secret')
+  assert.match(hash, /^[0-9a-f]{32}$/)
+  assert.ok(!hash.includes('203'))
+})
+
+test('a visitor can run a full demo through the same handler, with their own daily limit', async () => {
+  const visitor = 'visitor:203.0.113.77'
+  const catalog = await customer('GET', null, visitor)
+  assert.equal(catalog.status, 200)
+  assert.ok(catalog.body.agents.length >= 18)
+  const started = await customer('POST', { op: 'start', agentId: catalog.body.agents[0].id, deviceClass: 'mobile', browser: 'Safari' }, visitor)
+  assert.equal(started.status, 201)
+  assert.equal(started.body.sessionSeconds, catalog.body.settings.session_seconds)
+  assert.equal(started.body.sessionSeconds, catalog.body.settings.session_seconds)
+  assert.equal(started.body.remaining, catalog.body.remaining - 1)
+  // Another visitor's counter is untouched.
+  assert.equal((await customer('GET', null, 'visitor:203.0.113.78')).body.remaining, catalog.body.remaining)
+})

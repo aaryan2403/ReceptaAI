@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Cpu, Mic, Play, Sparkles, TriangleAlert, Volume2 } from 'lucide-react'
 import { loadCatalog, customerSessionApi, type ExperienceCatalog } from '../lib/experience/api'
 import { ExperienceSession } from '../lib/experience/session'
@@ -6,9 +6,21 @@ import type { ExperienceAgent } from '../lib/experience/types'
 import AgentDemoConsole from '../components/experience/AgentDemoConsole'
 import { AgentIcon } from '../components/experience/agentIcons'
 import { useDemoHost, useExperienceEngine } from '../components/experience/useExperienceEngine'
+import MarketingLayout from '../components/MarketingLayout'
+import type { PageMeta } from '../seo/head'
+import { PUBLIC_EXPERIENCE_PATH } from '../lib/experience/paths'
 import './ExperienceCentre.css'
 
-export default function ExperienceCentre() {
+const PUBLIC_META: PageMeta = {
+  path: PUBLIC_EXPERIENCE_PATH,
+  title: 'AI Experience Centre: talk to Recepta AI for free',
+  description: 'Have a free 60-second voice conversation with a Recepta AI receptionist for 18 industries. No account needed; the AI runs on your own device.',
+  noindex: true,
+}
+
+// variant 'public': the free page for visitors (no account), inside the marketing site's navigation.
+export default function ExperienceCentre({ variant = 'dashboard' }: { variant?: 'dashboard' | 'public' }) {
+  const publicMode = variant === 'public'
   const [catalog, setCatalog] = useState<ExperienceCatalog | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [remaining, setRemaining] = useState<number | null>(null)
@@ -19,11 +31,11 @@ export default function ExperienceCentre() {
 
   useEffect(() => {
     let alive = true
-    loadCatalog()
+    loadCatalog(publicMode)
       .then(result => { if (alive) { setCatalog({ ...result, agents: Array.isArray(result.agents) ? result.agents : [] }); setRemaining(typeof result.remaining === 'number' ? result.remaining : null) } })
       .catch(error => { if (alive) setLoadError(error instanceof Error ? error.message : 'Could not load the AI Experience Centre.') })
     return () => { alive = false }
-  }, [])
+  }, [publicMode])
 
   const agents = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -40,9 +52,9 @@ export default function ExperienceCentre() {
     if (!device || !plan || !settings) return
     start(agent, () => new ExperienceSession({
       agent, settings, device, plan,
-      api: customerSessionApi(agent.id, device.deviceClass, device.browser, setRemaining),
+      api: customerSessionApi(agent.id, device.deviceClass, device.browser, setRemaining, publicMode),
     }))
-  }, [device, plan, settings, start])
+  }, [device, plan, settings, start, publicMode])
 
   // Start straight away when nothing needs downloading; otherwise show the download notice first.
   const onCardStart = (agent: ExperienceAgent) => {
@@ -52,26 +64,14 @@ export default function ExperienceCentre() {
   }
 
   return (
-    <main className="dashboardPage">
-      <aside className="dashboardSidebar">
-        <a href="/" className="dashboardBrand"><img src="/components/logoR.png" alt="Recepta" /></a>
-        <nav className="dashboardNav">
-          <a href="/dashboard" className="dashboardNavItem">Overview</a>
-          <a href="/dashboard/calls" className="dashboardNavItem">Calls</a>
-          <a href="/dashboard/agent" className="dashboardNavItem">Agent</a>
-          <a href="/dashboard/requests" className="dashboardNavItem">Customer Requests</a>
-          <a href="/dashboard/experience" className="dashboardNavItem dashboardNavItemActive" aria-current="page">AI Experience Centre</a>
-          <a href="/dashboard/billing" className="dashboardNavItem">Billing</a>
-          <a href="/dashboard/settings" className="dashboardNavItem">Settings</a>
-        </nav>
-      </aside>
-
-      <section className="dashboardMain">
+    <ExperienceShell publicMode={publicMode}>
+    <>
+      <section className={publicMode ? 'dashboardMain xpPublicMain' : 'dashboardMain'}>
         <div className="dashboardHeader">
           <div>
-            <p className="dashboardEyebrow">AI EXPERIENCE CENTRE</p>
-            <h1>Talk to a Recepta AI agent</h1>
-            <p>Pick an industry and have a live {settings?.session_seconds ?? 60}-second voice conversation. The AI runs on your own device, and every booking or lookup is a safe simulation with fictional business data.</p>
+            <p className="dashboardEyebrow">AI EXPERIENCE CENTRE{publicMode ? ' · FREE, NO SIGN-UP' : ''}</p>
+            <h1>{publicMode ? 'Try our AI receptionists for free' : 'Talk to a Recepta AI agent'}</h1>
+            <p>Pick an industry and have a live {settings?.session_seconds ?? 60}-second voice conversation. The AI runs on your own device, and every booking or lookup is a safe simulation with fictional business data.{publicMode ? ' No account or payment needed.' : ''}</p>
           </div>
           {remaining !== null && (
             <div className="xpRemaining"><Sparkles size={15} aria-hidden="true" />{remaining} demo{remaining === 1 ? '' : 's'} left today</div>
@@ -184,6 +184,29 @@ export default function ExperienceCentre() {
           />
         </div>
       )}
+    </>
+    </ExperienceShell>
+  )
+}
+
+function ExperienceShell({ publicMode, children }: { publicMode: boolean; children: ReactNode }) {
+  if (publicMode) return <MarketingLayout meta={PUBLIC_META}><div className="xpPublic">{children}</div></MarketingLayout>
+  return (
+    <main className="dashboardPage">
+      <aside className="dashboardSidebar">
+        <a href="/" className="dashboardBrand"><img src="/components/logoR.png" alt="Recepta" /></a>
+        <nav className="dashboardNav">
+          <a href="/dashboard" className="dashboardNavItem">Overview</a>
+          <a href="/dashboard/calls" className="dashboardNavItem">Calls</a>
+          <a href="/dashboard/agent" className="dashboardNavItem">Agent</a>
+          <a href="/dashboard/requests" className="dashboardNavItem">Customer Requests</a>
+          <a href="/dashboard/experience" className="dashboardNavItem dashboardNavItemActive" aria-current="page">AI Experience Centre</a>
+          <a href="/dashboard/billing" className="dashboardNavItem">Billing</a>
+          <a href="/dashboard/settings" className="dashboardNavItem">Settings</a>
+        </nav>
+      </aside>
+
+      {children}
     </main>
   )
 }

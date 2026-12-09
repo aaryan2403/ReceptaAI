@@ -8,6 +8,8 @@
 /login                /app.html      200
 /reset-password       /app.html      200
 /demo                 /app.html      200
+/ai-experience-centre  /app.html      200
+/try-ai               /ai-experience-centre   301
 /dashboard            /app.html      200
 /dashboard/*          /app.html      200
 /admin                /app.html      200

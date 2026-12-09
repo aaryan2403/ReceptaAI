@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { NavLink } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import { Menu, X } from 'lucide-react'
 import { CalendarIcon } from './icons'
+import { PUBLIC_EXPERIENCE_PATH } from '../lib/experience/paths'
 import './Marketing.css'
 
 export default function Navbar({ onBook }: { onBook: () => void }) {
   const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
   return (
     <header className="nav navMinimal">
       <div className="container navMinimalInner">
@@ -16,6 +18,8 @@ export default function Navbar({ onBook }: { onBook: () => void }) {
         <button className="marketingMenuToggle" type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="public-navigation" onClick={() => setOpen(!open)}>{open ? <X size={22} /> : <Menu size={22} />}</button>
         <div className={`marketingNavGroup ${open ? 'marketingNavGroupOpen' : ''}`} id="public-navigation">
         <nav className="marketingNavLinks" aria-label="Main navigation">
+          {/* A full page load: the free demo page needs its own isolation headers for the on-device AI. */}
+          <a href={PUBLIC_EXPERIENCE_PATH} className={pathname === PUBLIC_EXPERIENCE_PATH ? 'active navExperienceLink' : 'navExperienceLink'} aria-current={pathname === PUBLIC_EXPERIENCE_PATH ? 'page' : undefined}>AI Experience Centre</a>
           <NavLink to="/our-product" onClick={() => setOpen(false)}>Our Product</NavLink>
           <NavLink to="/industries" onClick={() => setOpen(false)}>Industries</NavLink>
           <NavLink to="/pricing" onClick={() => setOpen(false)}>Pricing</NavLink>

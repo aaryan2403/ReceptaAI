@@ -16,6 +16,13 @@ const END_REASONS = ['timeout', 'user', 'error', 'navigation', 'abandoned']
 export const experienceUserHash = (userId: string, secret: string) =>
   createHmac('sha256', `recepta-experience:${secret}`).update(userId).digest('hex').slice(0, 32)
 
+// Visitors without an account: identified only by their IP address, which is hashed before it is stored, so the
+// daily demo limit still applies. Netlify passes the address as context.ip and the x-nf-client-connection-ip header.
+export const visitorKey = (request: Request, context: { ip?: string }) => {
+  const ip = (context.ip || request.headers.get('x-nf-client-connection-ip') || '').trim()
+  return ip && ip.length <= 64 ? `visitor:${ip}` : null
+}
+
 const readBody = async (request: Request) => {
   try { return await request.json() } catch { return null }
 }
