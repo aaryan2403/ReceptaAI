@@ -115,3 +115,15 @@ All three tables are service-role only (RLS enabled, no anon/authenticated grant
   settings to keep speech on-device on desktops.
 - Small on-device models are less polished than hosted models. The reply checks keep facts and actions correct, but
   wording can be plain.
+
+## Public page (no account)
+
+- URL: `https://recepta.ca/ai-experience-centre` (alias `/try-ai`). Linked from the site navigation
+  ("AI Experience Centre") and the homepage ("Try Our AI — Free"). Signed-in customers also keep
+  `/dashboard/experience`.
+- Same 18 agents, settings and 60-second sessions. Calls go to `netlify/functions/experience-public.ts`, which
+  reuses the customer handler with a visitor key derived from the IP address; only an HMAC hash is stored, so the
+  daily limit (`daily_sessions_per_user`) applies per visitor address.
+- Served from the app shell (not prerendered) and marked `noindex`; `public/_headers` gives it the same
+  cross-origin isolation headers as the dashboard page. Links to it are plain `<a>` links so the browser loads it
+  fresh and receives those headers.
