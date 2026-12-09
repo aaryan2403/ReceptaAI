@@ -34,11 +34,17 @@ const checkPreviewFrontend = async () => {
     .filter(value => value.startsWith(origin + '/'))
   const distinct = [...new Set(assets)].slice(0, 16)
   if (distinct.length === 0) throw new Error('Preview landing page does not reference a Vite JavaScript bundle.')
-  const bundles = await Promise.all(distinct.map(async asset => {
+  const readBundle = async asset => {
     const res = await fetch(asset, { signal: AbortSignal.timeout(8_000) })
     if (!res.ok) throw new Error('Could not read the preview frontend bundle.')
     return res.text()
-  }))
+  }
+  const bundles = await Promise.all(distinct.map(readBundle))
+  // The Supabase client is code-split out of the entry bundle, so also read the
+  // chunks the entry bundles lazy-load (same origin, Vite /assets/ only).
+  const lazy = [...new Set(bundles.flatMap(text => [...text.matchAll(/assets\/[A-Za-z0-9_.-]+\.js/g)].map(match => new URL('/' + match[0], origin).href)))]
+    .filter(value => !distinct.includes(value)).slice(0, 80)
+  bundles.push(...await Promise.all(lazy.map(readBundle)))
   const combined = bundles.join('\n')
   if (combined.includes(prodRef)) throw new Error('Preview frontend bundle contains the production Supabase project ref.')
   if (!combined.includes(stageRef)) throw new Error('Preview frontend bundle does not contain the staging Supabase project ref.')
