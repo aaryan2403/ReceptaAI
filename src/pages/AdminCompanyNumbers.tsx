@@ -99,6 +99,7 @@ export default function AdminCompanyNumbers() {
           <a href="/admin#demo-links" className="adminNavItem">Demo links</a>
           <a href="/admin/operations" className="adminNavItem">Operations</a>
           <a href="/admin/company-numbers" className="adminNavItem adminNavItem--active" aria-current="page">Recepta Company Numbers</a>
+          <a href="/admin/experience" className="adminNavItem">AI Experience Centre</a>
         </nav>
       </div>
     </aside>

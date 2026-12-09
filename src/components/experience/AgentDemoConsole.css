@@ -1,0 +1,518 @@
+/* AI Experience Centre: shared demo console (customer page and admin test). Uses the dashboard palette. */
+
+.xpOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(1, 5, 3, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.xpConsole {
+  width: min(720px, 100%);
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+  border-radius: 20px;
+  border: 1px solid rgba(0, 230, 118, 0.16);
+  background: linear-gradient(150deg, rgba(14, 29, 19, 0.98), rgba(5, 11, 8, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+  overflow: hidden;
+}
+
+.xpConsoleHeader,
+.xpConsoleIdentity,
+.xpStatusRow,
+.xpControls,
+.xpTextInput,
+.xpProgressLabel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.xpConsoleHeader,
+.xpStatusRow {
+  justify-content: space-between;
+}
+
+.xpConsoleHeader h2 {
+  margin: 2px 0 0;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.xpConsoleIndustry {
+  margin: 0;
+  color: rgba(235, 244, 238, 0.5);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.xpAgentIcon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  color: #00e676;
+  background: linear-gradient(145deg, rgba(0, 230, 118, 0.16), rgba(0, 230, 118, 0.04));
+  border: 1px solid rgba(0, 230, 118, 0.2);
+}
+
+.xpIconButton {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(240, 248, 243, 0.8);
+  cursor: pointer;
+}
+
+.xpIconButton:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.xpIconButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.xpEngineLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: rgba(235, 244, 238, 0.55);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.xpEngineLine svg {
+  flex-shrink: 0;
+  color: #00e676;
+}
+
+.xpEngineLine--scripted {
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: #ffd27a;
+  background: rgba(255, 190, 60, 0.08);
+  border: 1px solid rgba(255, 190, 60, 0.28);
+  font-weight: 700;
+}
+
+.xpEngineLine--scripted svg {
+  color: #ffd27a;
+}
+
+.xpPreStart,
+.xpLive {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.xpNotice {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(240, 248, 243, 0.8);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.xpNotice > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #00e676;
+}
+
+.xpNotice strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #ffffff;
+}
+
+.xpNotice p {
+  margin: 4px 0 0;
+}
+
+.xpNotice--warning {
+  border-color: rgba(255, 190, 60, 0.3);
+  background: rgba(255, 190, 60, 0.06);
+}
+
+.xpNotice--warning > svg,
+.xpNotice--inline svg {
+  color: #ffd27a;
+}
+
+.xpNotice--inline {
+  align-items: center;
+  margin: 0;
+  padding: 9px 12px;
+  font-size: 12px;
+}
+
+.xpFormError {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: #ffb4a8;
+  background: rgba(255, 90, 70, 0.08);
+  border: 1px solid rgba(255, 90, 70, 0.25);
+  font-size: 13px;
+}
+
+.xpStartButton {
+  align-self: flex-start;
+}
+
+.xpIndicators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.xpIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(235, 244, 238, 0.4);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.xpIndicator i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.xpIndicator--active {
+  color: #00e676;
+  border-color: rgba(0, 230, 118, 0.3);
+  background: rgba(0, 230, 118, 0.08);
+}
+
+.xpIndicator--active i {
+  box-shadow: 0 0 10px #00e676;
+  animation: xpPulse 1.1s ease-in-out infinite;
+}
+
+.xpIndicator--plain {
+  color: rgba(240, 248, 243, 0.8);
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.xpCountdown {
+  position: relative;
+  flex-shrink: 0;
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+}
+
+.xpCountdown svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.xpCountdown circle {
+  fill: none;
+  stroke-width: 3;
+}
+
+.xpCountdownTrack {
+  stroke: rgba(255, 255, 255, 0.08);
+}
+
+.xpCountdownValue {
+  stroke: #00e676;
+  stroke-linecap: round;
+  transition: stroke-dasharray 250ms linear;
+}
+
+.xpCountdown span {
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.xpCountdown--urgent .xpCountdownValue {
+  stroke: #ff8a65;
+}
+
+.xpCountdown--urgent span {
+  color: #ff8a65;
+}
+
+.xpCountdown--idle {
+  opacity: 0.55;
+}
+
+.xpProgress p {
+  margin: 6px 0 0;
+  color: rgba(235, 244, 238, 0.45);
+  font-size: 12px;
+}
+
+.xpProgressLabel {
+  gap: 8px;
+  margin-bottom: 8px;
+  color: rgba(240, 248, 243, 0.85);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.xpProgressLabel span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: #00e676;
+}
+
+.xpProgressBar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.xpProgressBar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #00c853, #00e676);
+  transition: width 300ms ease;
+}
+
+.xpSpin {
+  animation: xpSpin 0.9s linear infinite;
+}
+
+.xpWaveform {
+  display: block;
+  width: 100%;
+  height: 56px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.xpTranscript {
+  flex: 1 1 auto;
+  min-height: 150px;
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.xpTranscriptEmpty {
+  margin: auto;
+  color: rgba(235, 244, 238, 0.35);
+  font-size: 13px;
+}
+
+.xpLine {
+  max-width: 86%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.xpLine p {
+  margin: 0;
+  padding: 9px 13px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.xpLineWho {
+  color: rgba(235, 244, 238, 0.4);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.xpLine--agent {
+  align-self: flex-start;
+}
+
+.xpLine--agent p {
+  background: rgba(0, 230, 118, 0.09);
+  border: 1px solid rgba(0, 230, 118, 0.16);
+  border-top-left-radius: 4px;
+}
+
+.xpLine--caller {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.xpLine--caller p {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-top-right-radius: 4px;
+}
+
+.xpLine--system {
+  align-self: stretch;
+  max-width: none;
+}
+
+.xpLine--system p {
+  color: #ffd27a;
+  background: rgba(255, 190, 60, 0.07);
+  border: 1px dashed rgba(255, 190, 60, 0.3);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.xpLine--pending p {
+  opacity: 0.65;
+  font-style: italic;
+}
+
+.xpActionChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  color: #7cf5b5;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.xpTextInput {
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.25);
+  color: rgba(235, 244, 238, 0.45);
+}
+
+.xpTextInput input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #ffffff;
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zooming into the field */
+}
+
+.xpTextInput:focus-within {
+  border-color: rgba(0, 230, 118, 0.45);
+}
+
+.xpControls {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.xpMicButton--muted {
+  color: #ffd27a;
+  border-color: rgba(255, 190, 60, 0.35);
+}
+
+.xpEndButton {
+  margin-left: auto;
+  color: #ffffff;
+  background: #d64532;
+  border-color: #d64532;
+}
+
+.xpEndButton:hover {
+  background: #e5533f;
+}
+
+.xpEnded p {
+  margin: 0 0 12px;
+  color: rgba(240, 248, 243, 0.8);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@keyframes xpPulse {
+  50% { opacity: 0.35; }
+}
+
+@keyframes xpSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xpIndicator--active i,
+  .xpSpin {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .xpOverlay {
+    padding: 0;
+    place-items: stretch;
+  }
+
+  .xpConsole {
+    width: 100%;
+    max-height: none;
+    height: 100dvh;
+    border-radius: 0;
+    padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+
+  .xpTranscript {
+    max-height: none;
+  }
+
+  .xpLine {
+    max-width: 92%;
+  }
+
+  .xpControls .btn {
+    flex: 1 1 auto;
+  }
+
+  .xpEndButton {
+    margin-left: 0;
+  }
+}

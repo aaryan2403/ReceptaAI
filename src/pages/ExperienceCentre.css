@@ -1,0 +1,259 @@
+/* AI Experience Centre page (customer dashboard). */
+
+.xpRemaining {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 230, 118, 0.22);
+  background: rgba(0, 230, 118, 0.07);
+  color: #00e676;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.xpPageError {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.xpMuted {
+  margin: 0;
+  color: rgba(235, 244, 238, 0.5);
+  font-size: 13px;
+}
+
+.xpDevicePanel {
+  margin-top: 26px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(145deg, rgba(14, 29, 19, 0.9), rgba(7, 14, 10, 0.9));
+}
+
+.xpDeviceItem {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+}
+
+.xpDeviceItem > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #00e676;
+}
+
+.xpDeviceItem span {
+  display: block;
+  color: rgba(235, 244, 238, 0.45);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.xpDeviceItem strong {
+  display: block;
+  margin: 3px 0;
+  font-size: 14px;
+}
+
+.xpDeviceItem small {
+  color: rgba(235, 244, 238, 0.5);
+  font-size: 12px;
+}
+
+.xpPrefs {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.xpPrefs label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(240, 248, 243, 0.75);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.xpPrefs input {
+  accent-color: #00e676;
+  width: 16px;
+  height: 16px;
+}
+
+.xpReasons {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-left: 18px;
+  color: #ffd27a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.xpSearch {
+  margin-top: 20px;
+  width: min(360px, 100%);
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.25);
+  color: #ffffff;
+  font: inherit;
+  font-size: 16px;
+}
+
+.xpSearch:focus {
+  outline: none;
+  border-color: rgba(0, 230, 118, 0.45);
+}
+
+.xpGrid {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.xpCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(145deg, rgba(14, 29, 19, 0.96), rgba(7, 14, 10, 0.96));
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.xpCard:hover {
+  border-color: rgba(0, 230, 118, 0.25);
+}
+
+.xpCardHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.xpCardHeader p {
+  margin: 0;
+  color: rgba(235, 244, 238, 0.45);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.xpCardHeader h2 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.xpCardDescription {
+  margin: 0;
+  color: rgba(240, 248, 243, 0.72);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.xpCapabilities {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.xpCapabilities li {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: rgba(240, 248, 243, 0.7);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.xpScenarios {
+  font-size: 12px;
+  color: rgba(240, 248, 243, 0.7);
+}
+
+.xpScenarios summary {
+  cursor: pointer;
+  color: #7cf5b5;
+  font-weight: 700;
+}
+
+.xpScenario {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.xpScenario strong {
+  display: block;
+  margin-bottom: 4px;
+  color: #ffffff;
+}
+
+.xpScenario p {
+  margin: 3px 0 0;
+  line-height: 1.5;
+}
+
+.xpScenario span {
+  color: rgba(235, 244, 238, 0.45);
+  font-weight: 700;
+}
+
+.xpScenarios small {
+  display: block;
+  margin-top: 8px;
+  color: rgba(235, 244, 238, 0.4);
+}
+
+.xpCardStart {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.xpFootnote {
+  margin: 28px 0 0;
+  max-width: 760px;
+  color: rgba(235, 244, 238, 0.42);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+  .xpDevicePanel {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .xpGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .xpCardStart {
+    align-self: stretch;
+  }
+}

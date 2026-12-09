@@ -407,6 +407,8 @@ export default function Dashboard() {
             Customer Requests
           </a>
 
+          <a href="/dashboard/experience" className="dashboardNavItem">AI Experience Centre</a>
+
           <a
             href="/dashboard/billing"
             className="dashboardNavItem"

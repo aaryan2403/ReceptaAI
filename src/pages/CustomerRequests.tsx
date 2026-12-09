@@ -212,6 +212,8 @@ export default function CustomerRequests() {
           >
             Customer Requests
           </a>
+          <a href="/dashboard/experience" className="dashboardNavItem">AI Experience Centre</a>
+
           <a href="/dashboard/billing" className="dashboardNavItem">
             Billing
           </a>

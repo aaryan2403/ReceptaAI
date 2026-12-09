@@ -427,6 +427,8 @@ export default function EmployeeHours() {
             Agent
           </a>
 
+          <a href="/dashboard/experience" className="dashboardNavItem">AI Experience Centre</a>
+
           <a
             href="/dashboard/billing"
             className="dashboardNavItem"

@@ -1290,6 +1290,7 @@ export default function Admin() {
             <a href="#demo-links" className="adminNavItem">Demo links</a>
             <a href="/admin/operations" className="adminNavItem">Operations</a>
             <a href="/admin/company-numbers" className="adminNavItem">Recepta Company Numbers</a>
+            <a href="/admin/experience" className="adminNavItem">AI Experience Centre</a>
 
           </nav>
         </div>

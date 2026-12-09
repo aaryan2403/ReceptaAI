@@ -646,7 +646,7 @@
       ]
     },
     "actions": [
-      { "id": "create_ticket", "kind": "ticket", "label": "Create ticket", "refPrefix": "ITS", "triggers": ["ticket", "not working", "broken", "won't", "can't", "cannot", "locked out", "slow", "error", "help with", "problem", "issue", "down"],
+      { "id": "create_ticket", "kind": "ticket", "label": "Create ticket", "refPrefix": "ITS", "triggers": ["ticket", "not working", "broken", "won't", "can't", "cannot", "locked out", "slow", "error", "help with", "problem", "issue", "down", "crash", "keeps", "stopped", "freeze", "frozen", "doesn't work"],
         "slots": [
           { "key": "details", "type": "text", "label": "Issue", "required": true, "ask": "Ask them to describe the issue briefly." },
           { "key": "name", "type": "name", "label": "Name", "required": true, "ask": "Ask for their name." }

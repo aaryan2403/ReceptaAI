@@ -10,7 +10,6 @@ export const EXPERIENCE_ICONS = [
 ] as const
 export const EXPERIENCE_MODELS = [
   'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', 'Llama-3.2-1B-Instruct-q4f16_1-MLC',
-  'Qwen3-0.6B-q4f16_1-MLC', 'SmolLM2-1.7B-Instruct-q4f16_1-MLC',
 ] as const
 
 export class ConfigError extends Error {}

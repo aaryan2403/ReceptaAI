@@ -19,6 +19,8 @@ const AdminOperationsPage = lazy(() => import('./pages/AdminOperationsPage.tsx')
 const AdminCompanyNumbers = lazy(() => import('./pages/AdminCompanyNumbers.tsx'))
 const CustomerRequests = lazy(() => import('./pages/CustomerRequests.tsx'))
 const AdminRequests = lazy(() => import('./pages/AdminRequests.tsx'))
+const ExperienceCentre = lazy(() => import('./pages/ExperienceCentre.tsx'))
+const AdminExperience = lazy(() => import('./pages/AdminExperience.tsx'))
 const Demo = lazy(() => import('./pages/Demo.tsx'))
 const ProtectedRoute = lazy(() => import('./components/ProtectedRoute.tsx'))
 const AdminRoute = lazy(() => import('./components/AdminRoute.tsx'))
@@ -57,6 +59,8 @@ const app = (
           <Route path="/dashboard/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
           {/* Available to both Standard and Pro customers. */}
           <Route path="/dashboard/requests" element={<ProtectedRoute><CustomerRequests /></ProtectedRoute>} />
+          {/* AI Experience Centre: on-device demo agents, independent of the live receptionist and billing. */}
+          <Route path="/dashboard/experience" element={<ProtectedRoute><ExperienceCentre /></ProtectedRoute>} />
 
           {/* =====================================================
               RECEPTA ADMIN
@@ -66,6 +70,7 @@ const app = (
           <Route path="/admin/requests" element={<AdminRoute><AdminRequests /></AdminRoute>} />
           <Route path="/admin/operations" element={<AdminRoute><AdminOperationsPage /></AdminRoute>} />
           <Route path="/admin/company-numbers" element={<AdminRoute><AdminCompanyNumbers /></AdminRoute>} />
+          <Route path="/admin/experience" element={<AdminRoute><AdminExperience /></AdminRoute>} />
 
           {notFoundRoute}
         </Routes>

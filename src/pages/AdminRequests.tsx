@@ -234,6 +234,7 @@ export default function AdminRequests() {
             <a href="/admin/company-numbers" className="adminNavItem">
               Recepta Company Numbers
             </a>
+            <a href="/admin/experience" className="adminNavItem">AI Experience Centre</a>
           </nav>
         </div>
       </aside>

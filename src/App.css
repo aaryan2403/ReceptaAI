@@ -3765,6 +3765,11 @@
     transform: none !important;
   }
 
+  /* The longest label gets two columns so it never clips on phones. */
+  .dashboardNavItem[href="/dashboard/experience"] {
+    grid-column: span 2;
+  }
+
   .dashboardNavItem:hover {
     transform: none;
   }
