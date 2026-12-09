@@ -22,6 +22,7 @@ const CustomerRequests = lazy(() => import('./pages/CustomerRequests.tsx'))
 const AdminRequests = lazy(() => import('./pages/AdminRequests.tsx'))
 const ExperienceCentre = lazy(() => import('./pages/ExperienceCentre.tsx'))
 const AdminExperience = lazy(() => import('./pages/AdminExperience.tsx'))
+const AdminGeminiLive = lazy(() => import('./pages/AdminGeminiLive.tsx'))
 const Demo = lazy(() => import('./pages/Demo.tsx'))
 const ProtectedRoute = lazy(() => import('./components/ProtectedRoute.tsx'))
 const AdminRoute = lazy(() => import('./components/AdminRoute.tsx'))
@@ -74,6 +75,8 @@ const app = (
           <Route path="/admin/operations" element={<AdminRoute><AdminOperationsPage /></AdminRoute>} />
           <Route path="/admin/company-numbers" element={<AdminRoute><AdminCompanyNumbers /></AdminRoute>} />
           <Route path="/admin/experience" element={<AdminRoute><AdminExperience /></AdminRoute>} />
+          {/* Private Gemini Live prototype: admin only, intentionally not linked from any navigation. */}
+          <Route path="/admin/gemini-live" element={<AdminRoute><AdminGeminiLive /></AdminRoute>} />
 
           {notFoundRoute}
         </Routes>

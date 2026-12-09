@@ -1,0 +1,79 @@
+/* Admin: private Gemini Live prototype */
+
+.gemLive__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.gemLive__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.gemLive__card--wide { grid-column: 1 / -1; }
+
+.gemLive__card h2 { margin: 0; font-size: 16px; }
+
+.gemLive__card label {
+  display: grid;
+  gap: 6px;
+  color: rgba(235, 244, 238, 0.7);
+  font-size: 13px;
+}
+
+.gemLive__card select,
+.gemLive__text input {
+  min-height: 44px; /* comfortable touch target on phones */
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: #0b0f0c;
+  color: #fff;
+  font-size: 16px; /* 16px stops iOS zooming into the field */
+}
+
+.gemLive__actions,
+.gemLive__text { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.gemLive__actions .btn,
+.gemLive__text .btn { min-height: 44px; }
+
+.gemLive__text input { flex: 1 1 160px; min-width: 0; }
+
+.gemLive__status { margin: 0; font-size: 14px; color: rgba(235, 244, 238, 0.8); }
+.gemLive__status--live { color: var(--green); }
+.gemLive__status--error { color: #ff8a80; }
+
+.gemLive__meter { height: 6px; overflow: hidden; border-radius: 99px; background: rgba(255, 255, 255, 0.08); }
+.gemLive__meter span { display: block; height: 100%; background: var(--green); transition: width 80ms linear; }
+
+.gemLive__metrics {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.gemLive__metrics dt { color: rgba(235, 244, 238, 0.65); }
+.gemLive__metrics dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+
+.gemLive__hint { margin: 0; color: rgba(235, 244, 238, 0.55); font-size: 13px; }
+
+.gemLive__checks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.gemLive__checks li { display: grid; gap: 2px; }
+.gemLive__checks li.ok strong { color: var(--green); }
+.gemLive__checks li.bad strong { color: #ff8a80; }
+.gemLive__checks span { color: rgba(235, 244, 238, 0.6); }
+
+.gemLive__transcript { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.gemLive__line b { margin-right: 6px; }
+.gemLive__line--agent b { color: var(--green); }
+.gemLive__line--caller b { color: #9ecbff; }
