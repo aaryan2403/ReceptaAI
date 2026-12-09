@@ -10,7 +10,7 @@ export function useSeo(meta?: PageMeta) {
   const resolved = meta ?? metaForPath(pathname)
   useEffect(() => {
     applyHead(resolved)
-    trackPageView(pathname, resolved.title)
+    trackPageView(pathname)
   }, [resolved, pathname])
   return resolved
 }

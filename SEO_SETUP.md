@@ -271,17 +271,17 @@ robots.txt allows Googlebot, Bingbot and all other crawlers on public pages.
 
 Nothing loads unless **(a)** an ID is configured **and (b)** the visitor clicks **Accept** in the consent banner. That suits PIPEDA and Québec Law 25 expectations.
 - Google signals and ad personalisation are off.
-- Only page **paths** are sent, never query strings or `#fragments` (demo and password-reset tokens and Stripe session IDs live there). The one exception is `utm_*` campaign tags on public pages, which are kept so traffic sources stay attributable.
-- gtag's default `page_location`/`page_referrer` are overridden with these sanitised values, so automatic events cannot carry the full URL either. A same-site referrer is reduced to its path, and an external referrer to its origin.
-- Exactly one `page_view` is sent per page (deduplicated in `src/lib/analytics.ts`).
-- Private pages are reported as a generic `/dashboard` / `/admin` path with the title "Recepta app".
+- **GA runs on public marketing pages only.** It is switched off on login, dashboard, admin, demo and reset-password routes with Google's documented `window['ga-disable-<ID>']` flag. The flag is re-checked synchronously on every in-app navigation. Landing directly on a private route never loads the Google tag. Private URLs (Stripe session IDs, demo and reset tokens) and anything typed into login forms therefore never reach GA, whatever the GA property settings are.
+- Page views are recorded by the Google tag itself, on load and on in-app navigation. This property's tag sends them even with `send_page_view: false` (verified 9 Dec 2026), so the site does **not** send its own `page_view`, which would double-count.
+- The single exception is the billing page. `subscription_success` and `begin_checkout` are sent through `trackPrivateConversion()`, which enables GA for 10 seconds; for `subscription_success` it does this only after the page has removed `?checkout=success&session_id=…` from the address bar.
+- Our own events carry a path-only `page_location`.
 - **Clarity session replay never loads on login, dashboard, admin, demo or reset pages.**
 - Event parameters are allow-listed: `location`, `plan`, `page_path`, `page_title`, `article`, `industry`.
 
 **Status:** GA4 is **active in production** with Measurement ID `G-0TH4Y86JX6`. It is set as `VITE_GA4_MEASUREMENT_ID` under `[context.production.environment]` in `netlify.toml`, so deploy previews and branch deploys never send data. The ID is public by design: it appears in the page source of every GA site.
 
 **Setup (for reference / other IDs):**
-1. **GA4:** https://analytics.google.com → create a property (time zone Toronto, currency CAD) → *Web data stream* for `https://recepta.ca` → copy the Measurement ID (`G-…`). In the stream's *Enhanced measurement*, turn **off** "Form interactions" and "Site search" to avoid collecting unnecessary data. Under *Page views → Show advanced settings*, turn **off** "Page changes based on browser history events". The site sends its own sanitised page views, so leaving this on double-counts navigation and reports raw URLs.
+1. **GA4:** https://analytics.google.com → create a property (time zone Toronto, currency CAD) → *Web data stream* for `https://recepta.ca` → copy the Measurement ID (`G-…`). In the stream's *Enhanced measurement*, turn **off** "Form interactions" and "Site search" to avoid collecting unnecessary data. Keep *Page views → "Page changes based on browser history events"* **on**: the site relies on it to count in-app navigation. Also turn off *Admin → Data collection and modification → Data collection → **User-provided data collection*** (this property currently has automatic email/phone/address detection enabled).
 2. **Clarity (optional):** https://clarity.microsoft.com → *New project* → copy the project ID. In project settings, keep masking on **Strict**.
 3. Netlify → *Environment variables*: add `VITE_GA4_MEASUREMENT_ID` (already set in `netlify.toml` for production; a `netlify.toml` value takes precedence over the UI) and/or `VITE_CLARITY_PROJECT_ID` → redeploy. These are build-time variables.
 4. In GA4, go to *Admin → Events* and mark these as **key events** (conversions):

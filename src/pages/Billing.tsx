@@ -3,7 +3,7 @@ import BillingAccessNotice from '../components/BillingAccessNotice'
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchBillingStatus } from '../lib/billing'
-import { initAnalytics, track } from '../lib/analytics'
+import { trackPrivateConversion } from '../lib/analytics'
 import type { BillingSubscription as Subscription } from '../lib/billing'
 import { calculateMinuteBalance, formatMinuteSeconds, ROLLOVER_POLICY } from '../lib/minuteBalance'
 
@@ -28,8 +28,10 @@ export default function Billing() {
   useEffect(() => {
     // Conversion event only: no amounts, plan details, session IDs or customer data are sent.
     if (new URLSearchParams(window.location.search).get('checkout') !== 'success') return
-    initAnalytics()
-    track('subscription_success')
+    // Drop ?checkout=success&session_id=… from the address bar (nothing reads it after this) so it
+    // cannot reach analytics, and so a reload does not count the subscription twice.
+    window.history.replaceState(window.history.state, '', window.location.pathname)
+    trackPrivateConversion('subscription_success')
   }, [])
 
   useEffect(() => {
@@ -147,7 +149,7 @@ export default function Billing() {
     }
 
     setSaving(true)
-    track('begin_checkout')
+    trackPrivateConversion('begin_checkout')
     try {
       const { data: { session } } = await supabase.auth.getSession()
       if (!session?.access_token) throw new Error('Please sign in again.')
