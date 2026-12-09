@@ -1,8 +1,11 @@
 // Small text utilities for the dialogue engine. Speech-to-text output is lowercase, unpunctuated and spells
 // numbers in words, so everything here is tolerant of that.
 
+// Full stops are kept only inside numbers ("4.95"), so "offline." and "morning." match "offline" and "morning".
 export const normalize = (value: string) =>
-  ` ${value.toLowerCase().replace(/[’‘`]/g, "'").replace(/[^a-z0-9':$.\s-]/g, ' ').replace(/\s+/g, ' ').trim()} `
+  ` ${value.toLowerCase().replace(/[’‘`]/g, "'").replace(/[^a-z0-9':$.\s-]/g, ' ')
+    .replace(/(\d)\.(?=\d)/g, '$1\u0000').replace(/\./g, ' ').replace(/\u0000/g, '.')
+    .replace(/\s+/g, ' ').trim()} `
 
 const UNITS: Record<string, number> = {
   zero: 0, oh: 0, o: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,

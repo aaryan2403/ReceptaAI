@@ -305,3 +305,25 @@ test('decimals survive the reply checks and a dropped condition falls back to th
   // "waived" is the point of the answer; a reply that turns it into a requirement is replaced.
   assert.equal(d.finaliseReply(plan, 'The fee for an everyday account is $4.95 per month, which includes a $3,000 minimum deposit requirement.'), plan.grounding)
 })
+
+test('a plain question with a matching FAQ is answered, not turned into a task', () => {
+  const trial = converse('enterprise', ['Do you offer a free trial?']).last
+  assert.equal(trial.asking, false)
+  assert.match(trial.grounding ?? '', /30-day guided pilot/)
+  const refunds = converse('customer-support', ['How long do refunds take?'])
+  assert.match(refunds.last.grounding ?? '', /5 business days/)
+  assert.equal(refunds.state.activeActionId, null)
+  const offline = converse('customer-support', ['How long do refunds take?', 'My device is offline. What do I do?']).last
+  assert.match(offline.grounding ?? '', /Unplug it/)
+  // Real requests still start the task.
+  assert.equal(converse('enterprise', ['Do you offer a free trial?', 'Can I book a product demo?']).state.activeActionId, 'book_demo')
+  assert.equal(converse('customer-support', ['I need to return my thermostat, it is defective']).state.activeActionId, 'open_case')
+  assert.equal(converse('plumbing', ['can you book a drain cleaning']).state.activeActionId !== null, true)
+})
+
+test('sentence-final full stops do not hide words', () => {
+  const offline = converse('customer-support', ['My thermostat is offline. What do I do?']).last
+  assert.match(offline.grounding ?? '', /Unplug it/)
+  const morning = converse('plumbing', ['book a drain cleaning', 'Tomorrow morning.'])
+  assert.ok(morning.state.offeredTimes.every(time => /^Tomorrow/.test(time) && /AM$/.test(time)), morning.state.offeredTimes.join(', '))
+})

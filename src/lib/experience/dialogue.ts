@@ -309,6 +309,26 @@ const extractSlot = (agent: ExperienceAgent, state: DialogueState, action: Exper
 
 const CANCEL = /\b(never ?mind|forget (it|that)|cancel that|don't worry about it|no thanks|scratch that)\b/
 
+// The FAQ a caller's question matches: at least half of the FAQ question's key words.
+export const faqFor = (agent: ExperienceAgent, text: string) => {
+  const asked = new Set(tokens(text))
+  let best: { faq: ExperienceAgent['knowledge']['faqs'][number]; ratio: number; hits: number } | null = null
+  for (const faq of agent.knowledge.faqs) {
+    const terms = [...new Set(tokens(faq.q).filter(term => !STOPWORDS.has(term)))]
+    if (!terms.length) continue
+    const hits = terms.filter(term => asked.has(term)).length
+    const ratio = hits / terms.length
+    if (ratio >= 0.5 && (!best || ratio > best.ratio || (ratio === best.ratio && hits > best.hits))) best = { faq, ratio, hits }
+  }
+  return best?.faq ?? null
+}
+// A question asking for information ("Do you offer a free trial?"), as opposed to a request ("Can I book a demo?").
+const REQUEST = /\b(book|schedule|reserve|set up|sign me up|cancel|reschedule|open a|start a|file a|make a|i want|i need|i'd like|i would like|please|can i get|can you (book|set|open|start|send|arrange|transfer|connect))\b/
+const isPlainQuestion = (text: string) => {
+  const hay = normalize(text).trim()
+  return (text.includes('?') || /^(how|what|when|where|which|why|who|do you|does|is|are|will)\b/.test(hay)) && !REQUEST.test(hay)
+}
+
 export const detectAction = (agent: ExperienceAgent, text: string) => {
   const hay = normalize(text)
   // A spoken record number is the strongest signal for a lookup.
@@ -408,7 +428,10 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
       state.slots = {}
       action = null
     } else {
-      const detected = safety === 'restricted' ? null : detectAction(agent, text)
+      // A plain question that an FAQ answers is answered, not turned into a task ("How long do refunds take?").
+      // Quotes and lookups are answers themselves, so they still run.
+      const found = safety === 'restricted' ? null : detectAction(agent, text)
+      const detected = found && found.kind !== 'quote' && found.kind !== 'lookup' && isPlainQuestion(text) && faqFor(agent, text) ? null : found
       if (detected && (!action || (detected.id !== action.id && !actionProgress(agent, state, action, text)))) {
         action = detected
         isTrigger = true
@@ -506,12 +529,10 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
     }
     // A clear FAQ or hours question has one right answer: the reply must agree with it (checked in finaliseReply).
     if (!taskTurn && !safety && !action) {
-      const faq = facts.find(fact => fact.startsWith('Q: '))
-      const question = faq?.match(/^Q: (.*?) A: /)?.[1] ?? ''
-      const questionTerms = tokens(question).filter(term => !STOPWORDS.has(term))
-      const asked = new Set(tokens(text))
-      if (faq && questionTerms.length && questionTerms.filter(term => asked.has(term)).length / questionTerms.length >= 0.5) {
-        grounding = faq.replace(/^Q: .*? A: /, '')
+      const faq = faqFor(agent, text)
+      if (faq) {
+        grounding = faq.a
+        if (!facts.some(fact => fact.includes(faq.a))) notes.push(`Relevant info: Q: ${faq.q} A: ${faq.a}`)
       } else if (asksHours) {
         grounding = `Our hours are ${agent.knowledge.hours.replace(/\.$/, '')}.`
       }
