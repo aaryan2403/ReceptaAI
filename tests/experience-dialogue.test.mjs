@@ -268,3 +268,16 @@ test('an appended confirmation keeps only a short acknowledgement from the model
   const reply = d.finaliseReply(last, "Sure thing! We'll be here right away. Please go ahead and book the appointment.")
   assert.equal(reply, `Sure thing! ${last.completed.summary}`)
 })
+
+test('a requested day with no openings is said out loud before other times are offered', () => {
+  const { last } = converse('plumbing', ['how much is drain cleaning', 'can you book that for thursday morning'])
+  const reply = d.finaliseReply(last, "Sure thing! I have Today 2:00 PM, Today 5:30 PM or Tomorrow 8:00 AM. Which works best for you?")
+  assert.match(reply, /^I'm sorry, I don't have anything open on Thursday\./)
+  assert.match(reply, /Which works best for you\?$/)
+  // A model reply that already says so is left alone.
+  const said = "Thursday isn't available, sorry. I have Today 2:00 PM or Tomorrow 8:00 AM. Which works best?"
+  assert.equal(d.finaliseReply(last, said), said)
+  // A day that has openings, but not at the requested time, is described accurately.
+  const friday = converse('plumbing', ['book a drain cleaning', 'friday at 4 pm']).last
+  assert.match(d.finaliseReply(friday, 'I have Friday 9:00 AM or Friday 1:00 PM. Which works?'), /^I'm sorry, that time isn't open on Friday\./)
+})

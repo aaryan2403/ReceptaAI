@@ -29,6 +29,7 @@ export type TurnPlan = {
   safety: 'emergency' | 'restricted' | null
   completed: CompletedAction | null
   mustInclude: { fact: string; sentence: string }[] // facts the spoken reply must contain, with the sentence to add if missing
+  unavailable?: string | null // the requested day or time is not open; the caller must be told before other times
   fallbackReply: string // full confirmation, used if the model's reply misses the key details entirely
   deterministicReply: string | null // emergencies skip the model entirely
   safeReply: string // used only if the model's reply fails verification
@@ -154,7 +155,7 @@ export const openTimes = (agent: ExperienceAgent, state: DialogueState) =>
 const ORDINALS: [RegExp, number][] = [[/\b(first|earliest|soonest|1st)\b/, 0], [/\b(second|2nd)\b/, 1], [/\b(third|3rd)\b/, 2], [/\b(last|latest)\b/, -1]]
 const AFFIRM = /^\s*(yes|yeah|yep|sure|ok|okay|perfect|great|sounds good|that works|that's fine|that one|works for me|book it|let's do it|please)\b/
 
-export const matchTime = (agent: ExperienceAgent, state: DialogueState, text: string): { time: string | null; candidates: string[] } => {
+export const matchTime = (agent: ExperienceAgent, state: DialogueState, text: string): { time: string | null; candidates: string[]; missed?: boolean } => {
   const open = openTimes(agent, state)
   const hay = normalize(text)
   for (const [pattern, index] of ORDINALS) {
@@ -176,7 +177,7 @@ export const matchTime = (agent: ExperienceAgent, state: DialogueState, text: st
     })
     if (exact.length === 1) return { time: exact[0], candidates: [] }
     if (exact.length > 1) return { time: null, candidates: exact }
-    return { time: null, candidates: days.size ? candidates : [] }
+    return { time: null, candidates: days.size ? candidates : [], missed: true } // the requested clock time is not open
   }
   if (period) {
     candidates = candidates.filter(slot => {
@@ -368,6 +369,7 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
   const hay = normalize(text)
   const notes: string[] = []
   const mustInclude: TurnPlan['mustInclude'] = []
+  let unavailable: string | null = null
   let fallbackReply = ''
   let completed: CompletedAction | null = null
   let safety: TurnPlan['safety'] = null
@@ -453,14 +455,21 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
         const collected = Object.entries(state.slots).map(([key, value]) => `${action.slots.find(s => s.key === key)?.label ?? key}: ${value}`).join('; ')
         notes.push(`TASK IN PROGRESS: ${action.label} (demo).${collected ? ` Collected so far: ${collected}.` : ''} Next step: ${next.ask}`)
         if (next.type === 'time') {
-          const { candidates } = matchTime(agent, state, text)
+          const { candidates, missed } = matchTime(agent, state, text)
           // Keep offering the same times (for example, tomorrow's) until the caller picks one or asks for another day.
           const stillOffered = state.offeredTimes.filter(slot => openTimes(agent, state).includes(slot))
           const options = (candidates.length ? candidates : stillOffered.length ? stillOffered : openTimes(agent, state)).slice(0, 3)
           state.offeredTimes = options
-          safeReply = `I have ${joinList(options)}. Which works best for you?`
           const asked = requestedTimes(text).length || dayWords(text).size
-          notes.push(`${asked && !candidates.length ? 'That exact time is not open. ' : ''}Open times to offer: ${options.join(', ')}. Only offer these.`)
+          if (asked && (!candidates.length || missed)) {
+            // Say plainly that the requested day or time is not open, rather than silently offering other times.
+            const wanted = [...dayWords(text)].find(day => day !== 'tonight')
+            const when = !wanted ? '' : wanted === 'today' || wanted === 'tomorrow' ? ` ${wanted}` : ` on ${wanted[0].toUpperCase()}${wanted.slice(1)}`
+            const dayHasTimes = wanted && openTimes(agent, state).some(slot => slotDay(slot).has(wanted))
+            unavailable = !wanted || dayHasTimes ? `I'm sorry, that time isn't open${when}.` : `I'm sorry, I don't have anything open${when}.`
+          }
+          safeReply = `${unavailable ? `${unavailable} ` : ''}I have ${joinList(options)}. Which works best for you?`
+          notes.push(`${unavailable ? 'That exact time is not open. ' : ''}Open times to offer: ${options.join(', ')}. Only offer these.`)
         }
         if (next.type === 'reference' && agent.knowledge.records?.length) {
           const tried = digitRuns(text).find(run => run.length >= 3)
@@ -510,7 +519,7 @@ export const planTurn = (agent: ExperienceAgent, state: DialogueState, rawText: 
   const userContent = notes.length ? `${text}\n\n[Receptionist notes, private: ${notes.join(' ')}]` : text
   const messages: ChatMessage[] = [{ role: 'system', content: buildSystemPrompt(agent) }, ...history, { role: 'user', content: userContent }]
   const allowedText = [messages[0].content, ...history.map(m => m.content), userContent].join(' ')
-  return { messages, notes, safety, completed, mustInclude, fallbackReply, deterministicReply, safeReply, allowedText, grounding, persona: personaName(agent),
+  return { messages, notes, safety, completed, mustInclude, unavailable, fallbackReply, deterministicReply, safeReply, allowedText, grounding, persona: personaName(agent),
     asking: !!state.pendingSlot && !completed && safety === null && deterministicReply === null }
 }
 
@@ -690,6 +699,9 @@ export const finaliseReply = (plan: TurnPlan, modelText: string) => {
       ? (opener.split(/\s+/).length <= 6 && !CONFIRM_CLAIM.test(opener) && !/\b(book|booked|reserved|reference|today|tomorrow|now)\b/i.test(opener) ? opener : '')
       : reply
     reply = `${base.replace(/\s*[^.!?]*\?$/, '').trim()} ${full.join(' ')}`.trim()
+  }
+  if (plan.unavailable && !/\b(not|isn't|aren't|don't|unavailable|booked up|fully booked|no openings)\b/i.test(reply)) {
+    reply = `${plan.unavailable} ${reply.replace(/^(sure( thing)?|of course|absolutely|great|okay|ok)[!,.]\s*/i, '')}`
   }
   return reply
 }
