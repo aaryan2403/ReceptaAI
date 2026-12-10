@@ -1,10 +1,12 @@
 import { Sparkles } from 'lucide-react'
 import { CalendarIcon, ArrowRightIcon } from './icons'
 import { PUBLIC_EXPERIENCE_ENABLED, PUBLIC_EXPERIENCE_PATH } from '../lib/experience/paths'
+import HeroFilm from './HeroFilm'
 
 export default function Hero({ onBook }: { onBook: () => void }) {
   return (
-    <section className="hero heroNew" id="top">
+    <section className="hero heroNew heroWithFilm" id="top">
+      <HeroFilm />
       <div className="container heroNewInner">
         <div className="heroNewGlow" />
 

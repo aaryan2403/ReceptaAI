@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import ContactModal from './ContactModal'
 import Hero from './Hero'
+import ProcessFilm from './ProcessFilm'
 import Navbar from './Navbar'
 import PublicPricing from './PublicPricing'
 import {
@@ -235,6 +236,22 @@ export default function Landing() {
       <Navbar onBook={() => setShowContact(true)} />
       <main>
         <Hero onBook={() => setShowContact(true)} />
+
+        <section className="section" id="how-it-works">
+          <div className="container">
+            <div className="sectionHeader">
+              <div className="eyebrow">
+                <PhoneIcon size={14} />
+                How it works
+              </div>
+              <h2 className="sectionTitle">From a missed call to a booked appointment.</h2>
+              <p className="sectionSubtitle">
+                Twenty seconds of what happens when a customer calls after hours and Recepta picks up.
+              </p>
+            </div>
+            <ProcessFilm />
+          </div>
+        </section>
 
         <section className="section" id="product">
           <div className="container">
