@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Cpu, Mic, Play, Sparkles, TriangleAlert, Volume2 } from 'lucide-react'
+import { AudioLines, Mic, Play, Sparkles, TriangleAlert, Zap } from 'lucide-react'
 import { loadCatalog, customerSessionApi, type ExperienceCatalog } from '../lib/experience/api'
 import { ExperienceSession } from '../lib/experience/session'
 import type { ExperienceAgent } from '../lib/experience/types'
 import AgentDemoConsole from '../components/experience/AgentDemoConsole'
 import { AgentIcon } from '../components/experience/agentIcons'
-import { useDemoHost, useExperienceEngine } from '../components/experience/useExperienceEngine'
+import { useDemoHost } from '../components/experience/useExperienceEngine'
 import MarketingLayout from '../components/MarketingLayout'
 import type { PageMeta } from '../seo/head'
 import { PUBLIC_EXPERIENCE_PATH } from '../lib/experience/paths'
@@ -14,7 +14,7 @@ import './ExperienceCentre.css'
 const PUBLIC_META: PageMeta = {
   path: PUBLIC_EXPERIENCE_PATH,
   title: 'AI Experience Centre: talk to Recepta AI for free',
-  description: 'Have a free 60-second voice conversation with a Recepta AI receptionist for 18 industries. No account needed; the AI runs on your own device.',
+  description: 'Have a free 60-second live voice conversation with a Recepta AI receptionist for 18 industries. No account or download needed.',
   noindex: true,
 }
 
@@ -26,8 +26,7 @@ export default function ExperienceCentre({ variant = 'dashboard' }: { variant?: 
   const [remaining, setRemaining] = useState<number | null>(null)
   const [query, setQuery] = useState('')
   const settings = catalog?.settings ?? null
-  const { device, deviceError, plan, prefs, setPrefs, modelCached, refreshCache } = useExperienceEngine(settings)
-  const { active, open, start, close } = useDemoHost(refreshCache)
+  const { active, open, start, close } = useDemoHost()
 
   useEffect(() => {
     let alive = true
@@ -43,24 +42,22 @@ export default function ExperienceCentre({ variant = 'dashboard' }: { variant?: 
     return needle ? list.filter(agent => `${agent.name} ${agent.industry} ${agent.description}`.toLowerCase().includes(needle)) : list
   }, [catalog, query])
 
-  const scriptedBlocked = plan?.mode === 'scripted' && settings?.fallback_enabled === false
   const startDisabledReason = remaining !== null && remaining <= 0
     ? `You have used today's ${settings?.daily_sessions_per_user ?? ''} demo sessions. Please come back tomorrow.`
-    : scriptedBlocked ? 'This device cannot run the on-device AI, and the scripted preview is turned off.' : null
+    : null
 
+  // Must run inside the click handler: browsers only allow microphone and audio to start from a user gesture.
   const launch = useCallback((agent: ExperienceAgent) => {
-    if (!device || !plan || !settings) return
+    const device = describeDevice()
     start(agent, () => new ExperienceSession({
-      agent, settings, device, plan,
-      api: customerSessionApi(agent.id, device.deviceClass, device.browser, setRemaining, publicMode),
+      agent, api: customerSessionApi(agent.id, device.deviceClass, device.browser, setRemaining, publicMode),
     }))
-  }, [device, plan, settings, start, publicMode])
+  }, [start, publicMode])
 
-  // Start straight away when nothing needs downloading; otherwise show the download notice first.
+  // Starts on the first tap: nothing to download, no loading screen.
   const onCardStart = (agent: ExperienceAgent) => {
-    if (!plan) return
-    if (plan.mode === 'webgpu' && modelCached === true && !startDisabledReason) launch(agent)
-    else open(agent)
+    if (startDisabledReason) open(agent)
+    else launch(agent)
   }
 
   return (
@@ -71,7 +68,7 @@ export default function ExperienceCentre({ variant = 'dashboard' }: { variant?: 
           <div>
             <p className="dashboardEyebrow">AI EXPERIENCE CENTRE{publicMode ? ' · FREE, NO SIGN-UP' : ''}</p>
             <h1>{publicMode ? 'Try our AI receptionists for free' : 'Talk to a Recepta AI agent'}</h1>
-            <p>Pick an industry and have a live {settings?.session_seconds ?? 60}-second voice conversation. The AI runs on your own device, and every booking or lookup is a safe simulation with fictional business data.{publicMode ? ' No account or payment needed.' : ''}</p>
+            <p>Pick an industry and have a live 60-second voice conversation, just like calling the business. Nothing to download, and every booking or lookup is a safe simulation with fictional business data.{publicMode ? ' No account or payment needed.' : ''}</p>
           </div>
           {remaining !== null && (
             <div className="xpRemaining"><Sparkles size={15} aria-hidden="true" />{remaining} demo{remaining === 1 ? '' : 's'} left today</div>
@@ -81,46 +78,31 @@ export default function ExperienceCentre({ variant = 'dashboard' }: { variant?: 
         {loadError && <div className="dashboardEmptyState xpPageError" role="alert"><TriangleAlert size={18} aria-hidden="true" />{loadError}</div>}
 
         {catalog && (
-          <section className="xpDevicePanel" aria-label="Device compatibility">
-            {!plan ? (
-              <p className="xpMuted">{deviceError ? `Device check failed: ${deviceError}` : 'Checking what this device can run…'}</p>
-            ) : (
-              <>
-                <div className="xpDeviceItem">
-                  <Cpu size={18} aria-hidden="true" />
-                  <div>
-                    <span>AI engine</span>
-                    <strong>{plan.mode === 'webgpu' ? `On-device · ${plan.modelLabel}` : plan.mode === 'cpu' ? `On-device (processor) · ${plan.modelLabel}` : 'Not supported on this device'}</strong>
-                    <small>{plan.mode === 'scripted' ? 'A labelled scripted preview is available instead.' : modelCached ? 'Already downloaded to this device.' : `About ${plan.downloadMB} MB one-time download, then cached.`}</small>
-                  </div>
-                </div>
-                <div className="xpDeviceItem">
-                  <Mic size={18} aria-hidden="true" />
-                  <div>
-                    <span>Listening</span>
-                    <strong>{plan.stt === 'browser' ? 'Browser speech recognition' : plan.stt === 'whisper' ? 'Whisper (on this device)' : 'Typing only'}</strong>
-                    <small>{plan.mode === 'scripted' ? 'Not available in the preview.' : 'You can always type instead.'}</small>
-                  </div>
-                </div>
-                <div className="xpDeviceItem">
-                  <Volume2 size={18} aria-hidden="true" />
-                  <div>
-                    <span>Voice</span>
-                    <strong>{plan.tts === 'kokoro' ? 'Natural neural voice (Kokoro)' : plan.tts === 'browser' ? 'Browser voice' : 'Text only'}</strong>
-                    <small>Speech plays on this device.</small>
-                  </div>
-                </div>
-                <div className="xpPrefs">
-                  {settings?.allow_neural_voice && plan.mode === 'webgpu' && device?.deviceClass === 'desktop' && (
-                    <label><input type="checkbox" checked={prefs.neuralVoice} onChange={event => setPrefs({ ...prefs, neuralVoice: event.target.checked })} disabled={!!active?.session} /> Natural voice (+92 MB)</label>
-                  )}
-                  {plan.mode !== 'scripted' && (
-                    <label><input type="checkbox" checked={prefs.forceText} onChange={event => setPrefs({ ...prefs, forceText: event.target.checked })} disabled={!!active?.session} /> Type instead of speaking</label>
-                  )}
-                </div>
-                {plan.reasons.length > 0 && <ul className="xpReasons">{plan.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
-              </>
-            )}
+          <section className="xpDevicePanel" aria-label="How the demo works">
+            <div className="xpDeviceItem">
+              <AudioLines size={18} aria-hidden="true" />
+              <div>
+                <span>AI engine</span>
+                <strong>Live AI voice (Google Gemini)</strong>
+                <small>Natural speech in real time. Nothing to download.</small>
+              </div>
+            </div>
+            <div className="xpDeviceItem">
+              <Mic size={18} aria-hidden="true" />
+              <div>
+                <span>Listening</span>
+                <strong>Your microphone</strong>
+                <small>Speak naturally and interrupt any time. You can also type.</small>
+              </div>
+            </div>
+            <div className="xpDeviceItem">
+              <Zap size={18} aria-hidden="true" />
+              <div>
+                <span>Works on</span>
+                <strong>Desktop, Android and iPhone</strong>
+                <small>Use headphones for the clearest sound.</small>
+              </div>
+            </div>
           </section>
         )}
 
@@ -157,27 +139,24 @@ export default function ExperienceCentre({ variant = 'dashboard' }: { variant?: 
                   <small>Examples only. In the live demo the AI answers whatever you say.</small>
                 </details>
               )}
-              <button type="button" className="btn btnPrimary xpCardStart" onClick={() => onCardStart(agent)} disabled={!plan}>
-                <Play size={15} aria-hidden="true" />{plan?.mode === 'scripted' ? 'View scripted preview' : 'Start demo'}
+              <button type="button" className="btn btnPrimary xpCardStart" onClick={() => onCardStart(agent)}>
+                <Play size={15} aria-hidden="true" />Start demo
               </button>
             </article>
           ))}
         </div>
 
         <p className="xpFootnote">
-          Demo agents use fictional businesses and never touch your real receptionist, calls, customers or billing. Conversations are not recorded; only anonymous usage counts are kept.
+          Demo agents use fictional businesses and never touch your real receptionist, calls, customers or billing. Your voice goes directly to Google Gemini to power the conversation; Recepta does not record it, and only anonymous usage counts are kept. Please do not share personal information in a demo.
           Healthcare, banking and insurance agents handle admin tasks only and do not give medical or financial advice.
         </p>
       </section>
 
-      {active && plan && settings && (
+      {active && (
         <div className="xpOverlay">
           <AgentDemoConsole
             agent={active.agent}
-            plan={plan}
-            sessionSeconds={settings.session_seconds}
             session={active.session}
-            modelCached={modelCached}
             startDisabledReason={startDisabledReason}
             onStart={() => launch(active.agent)}
             onClose={close}
@@ -187,6 +166,15 @@ export default function ExperienceCentre({ variant = 'dashboard' }: { variant?: 
     </>
     </ExperienceShell>
   )
+}
+
+const describeDevice = () => {
+  const ua = navigator.userAgent
+  const tablet = /iPad|Tablet/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const deviceClass = tablet ? 'tablet' : /Mobi|Android|iPhone/.test(ua) ? 'mobile' : 'desktop'
+  const browser = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox'
+    : /CriOS|Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Other'
+  return { deviceClass, browser }
 }
 
 function ExperienceShell({ publicMode, children }: { publicMode: boolean; children: ReactNode }) {

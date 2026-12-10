@@ -32,6 +32,7 @@ export class MicrophoneCapture {
   private node: AudioNode | null = null
   private sink: GainNode | null = null
   private resampler: Resampler | null = null
+  analyser: AnalyserNode | null = null
   private pending: number[] = []
   muted = false
   mode: 'worklet' | 'script-processor' = 'worklet'
@@ -52,6 +53,10 @@ export class MicrophoneCapture {
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     })
     this.source = this.context.createMediaStreamSource(this.stream)
+    // Read-only tap for the on-screen level display; it does not alter the audio sent to Gemini.
+    this.analyser = this.context.createAnalyser()
+    this.analyser.fftSize = 1024
+    this.source.connect(this.analyser)
     this.resampler = new Resampler(this.context.sampleRate, INPUT_RATE)
     // A muted sink keeps the graph pulling audio without playing the microphone back to the speaker.
     this.sink = this.context.createGain()
@@ -91,6 +96,8 @@ export class MicrophoneCapture {
     this.source?.disconnect()
     this.node?.disconnect()
     this.sink?.disconnect()
+    this.analyser?.disconnect()
+    this.analyser = null
     this.stream?.getTracks().forEach(track => track.stop())
     this.stream = this.source = this.node = this.sink = null
     this.pending = []

@@ -49,19 +49,22 @@ export const buildLiveSetup = ({ model, voice }: LiveTokenOptions) => ({
   outputAudioTranscription: {},
 })
 
-export const buildTokenRequest = (options: LiveTokenOptions) => {
-  const now = options.now ?? new Date()
+export const buildTokenRequest = (options: LiveTokenOptions) =>
+  tokenRequestFor(buildLiveSetup(options), { newSessionSeconds: 60, expireSeconds: MAX_SESSION_SECONDS + 60, now: options.now })
+
+// Any locked setup: the prototype page and the AI Experience Centre share this. Single use; the token cannot start a
+// session after newSessionSeconds, and Google stops accepting messages on it after expireSeconds.
+export const tokenRequestFor = (setup: unknown, times: { newSessionSeconds: number; expireSeconds: number; now?: Date }) => {
+  const now = times.now ?? new Date()
   const at = (seconds: number) => new Date(now.getTime() + seconds * 1000).toISOString()
-  return {
-    uses: 1,
-    newSessionExpireTime: at(60),
-    expireTime: at(MAX_SESSION_SECONDS + 60),
-    bidiGenerateContentSetup: buildLiveSetup(options),
-  }
+  return { uses: 1, newSessionExpireTime: at(times.newSessionSeconds), expireTime: at(times.expireSeconds), bidiGenerateContentSetup: setup }
 }
 
-export const mintLiveToken = async (apiKey: string, options: LiveTokenOptions, fetchImpl: typeof fetch = fetch) => {
-  const request = buildTokenRequest(options)
+export type MintResult =
+  | { ok: true; token: string; endpoint: string; setup: unknown; expiresAt: string }
+  | { ok: false; status: number; message: string; quota: boolean }
+
+export const mintTokenFor = async (apiKey: string, request: ReturnType<typeof tokenRequestFor>, fetchImpl: typeof fetch = fetch): Promise<MintResult> => {
   const response = await fetchImpl(`${GEMINI_API_BASE}/v1beta/auth_tokens`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
@@ -69,18 +72,21 @@ export const mintLiveToken = async (apiKey: string, options: LiveTokenOptions, f
   })
   const body = await response.json().catch(() => ({})) as { name?: string; error?: { message?: string; status?: string } }
   if (!response.ok || !body.name) {
-    const status = response.status === 429 ? 429 : 502
-    const message = response.status === 429
+    const quota = response.status === 429
+    const message = quota
       ? 'The free Gemini quota is used up for now. Try again later.'
       : `Gemini did not issue a session token (${body.error?.status ?? response.status}).`
-    return { ok: false as const, status, message }
+    return { ok: false, status: quota ? 429 : 502, message, quota }
   }
-  return {
-    ok: true as const,
-    token: body.name,
-    endpoint: LIVE_WS_ENDPOINT,
-    setup: request.bidiGenerateContentSetup,
-    maxSessionSeconds: MAX_SESSION_SECONDS,
-    expiresAt: request.newSessionExpireTime,
-  }
+  return { ok: true, token: body.name, endpoint: LIVE_WS_ENDPOINT, setup: request.bidiGenerateContentSetup, expiresAt: request.newSessionExpireTime }
+}
+
+type PrototypeMint =
+  | { ok: true; token: string; endpoint: string; setup: unknown; expiresAt: string; maxSessionSeconds: number }
+  | { ok: false; status: number; message: string; quota: boolean }
+
+export const mintLiveToken = async (apiKey: string, options: LiveTokenOptions, fetchImpl: typeof fetch = fetch): Promise<PrototypeMint> => {
+  const result = await mintTokenFor(apiKey, buildTokenRequest(options), fetchImpl)
+  if (result.ok) return { ...(result as Extract<MintResult, { ok: true }>), maxSessionSeconds: MAX_SESSION_SECONDS }
+  return result as Extract<MintResult, { ok: false }>
 }

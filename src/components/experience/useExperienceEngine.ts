@@ -1,38 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { inspectDevice, planEngine, type DeviceReport, type PlanPreferences } from '../../lib/experience/capabilities'
-import { isModelCached } from '../../lib/experience/runtime'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ExperienceSession } from '../../lib/experience/session'
-import type { ExperienceAgent, ExperienceSettings } from '../../lib/experience/types'
-
-// Device checks and engine plan. Runs once per page; no model is downloaded here.
-export function useExperienceEngine(settings: ExperienceSettings | null) {
-  const [device, setDevice] = useState<DeviceReport | null>(null)
-  const [deviceError, setDeviceError] = useState<string | null>(null)
-  const [prefs, setPrefs] = useState<PlanPreferences>({ neuralVoice: false, forceText: false })
-  const [cache, setCache] = useState<Record<string, boolean>>({})
-
-  useEffect(() => {
-    let alive = true
-    inspectDevice()
-      .then(report => { if (alive) setDevice(report) })
-      .catch(error => { if (alive) setDeviceError(error instanceof Error ? error.message : 'Device check failed.') })
-    return () => { alive = false }
-  }, [])
-
-  const plan = useMemo(() => (device && settings ? planEngine(device, settings, prefs) : null), [device, settings, prefs])
-  const modelId = plan?.mode === 'webgpu' ? plan.modelId : null
-
-  useEffect(() => {
-    if (!modelId || modelId in cache) return
-    let alive = true
-    isModelCached(modelId).then(cached => { if (alive) setCache(current => ({ ...current, [modelId]: cached })) })
-    return () => { alive = false }
-  }, [modelId, cache])
-
-  const modelCached = modelId ? cache[modelId] ?? null : null
-  const refreshCache = useCallback(() => setCache({}), [])
-  return { device, deviceError, plan, prefs, setPrefs, modelCached, refreshCache }
-}
+import type { ExperienceAgent } from '../../lib/experience/types'
 
 export type ActiveDemo = { agent: ExperienceAgent; session: ExperienceSession | null }
 

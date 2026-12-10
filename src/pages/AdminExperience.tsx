@@ -3,11 +3,10 @@ import { FlaskConical, Pencil, Plus, Power, X } from 'lucide-react'
 import AdminRequestsNavItem from '../components/AdminRequestsNavItem'
 import AgentDemoConsole from '../components/experience/AgentDemoConsole'
 import { AgentIcon } from '../components/experience/agentIcons'
-import { useDemoHost, useExperienceEngine } from '../components/experience/useExperienceEngine'
+import { useDemoHost } from '../components/experience/useExperienceEngine'
 import {
   adminCreateAgent, adminSaveSettings, adminTestSessionApi, adminToggleAgent, adminUpdateAgent, loadAdminOverview, type AdminOverview,
 } from '../lib/experience/api'
-import { MODEL_INFO } from '../lib/experience/capabilities'
 import { ExperienceSession } from '../lib/experience/session'
 import type { ExperienceAgent, ExperienceSettings } from '../lib/experience/types'
 import '../pages/ExperienceCentre.css'
@@ -103,23 +102,25 @@ export default function AdminExperience() {
   }, [])
   useEffect(() => { reload() }, [reload])
 
-  // Test sessions use the saved settings so admins see exactly what customers get.
-  const { device, plan, modelCached, refreshCache } = useExperienceEngine(overview?.settings ?? null)
-  const { active, open, start, close } = useDemoHost(refreshCache)
+  // Test sessions run the same live engine customers get (saved settings, or the unsaved draft).
+  const { active, start, close } = useDemoHost()
+  const [testDraftConfig, setTestDraftConfig] = useState<unknown>(null)
   const stats = overview?.stats
   const agentNames = useMemo(() => new Map((overview?.agents ?? []).map(agent => [agent.slug, agent.name])), [overview])
 
-  const launchTest = (agent: ExperienceAgent) => {
-    if (!device || !plan || !overview) return
-    start(agent, () => new ExperienceSession({ agent, settings: overview.settings, device, plan, api: adminTestSessionApi(overview.settings.session_seconds) }))
+  const launchTest = (agent: ExperienceAgent, draftConfig: unknown = null) => {
+    setTestDraftConfig(draftConfig)
+    const savedId = agent.id && agent.id !== 'draft' ? agent.id : null
+    start(agent, () => new ExperienceSession({ agent, api: adminTestSessionApi(draftConfig ? null : savedId, draftConfig ?? undefined) }))
   }
 
   const testDraft = () => {
     if (!draft) return
     try {
-      const agent = { ...fromDraft(draft), id: draft.id ?? 'draft' } as ExperienceAgent
+      const config = fromDraft(draft)
+      const agent = { ...config, id: draft.id ?? 'draft' } as ExperienceAgent
       setDraftError(null)
-      open(agent)
+      launchTest(agent, config)
     } catch (error) {
       setDraftError(error instanceof Error ? error.message : String(error))
     }
@@ -213,7 +214,8 @@ export default function AdminExperience() {
             <div className="adminStats axStats">
               <div className="adminStatCard"><span>SESSIONS (30 DAYS)</span><strong>{stats.totalSessions}</strong></div>
               <div className="adminStatCard"><span>REACHED CONVERSATION</span><strong>{stats.readySessions}</strong></div>
-              <div className="adminStatCard"><span>AVG LOAD TIME</span><strong>{(stats.averageLoadMs / 1000).toFixed(1)}s</strong></div>
+              <div className="adminStatCard"><span>AVG CONNECT TIME</span><strong>{(stats.averageLoadMs / 1000).toFixed(1)}s</strong></div>
+              <div className="adminStatCard"><span>MEDIAN REPLY TIME</span><strong>{stats.medianReplyLatencyMs ? `${(stats.medianReplyLatencyMs / 1000).toFixed(2)}s` : '—'}</strong></div>
               <div className="adminStatCard"><span>AVG LENGTH</span><strong>{Math.round(stats.averageDurationSeconds)}s</strong></div>
               <div className="adminStatCard"><span>AVG TURNS</span><strong>{stats.averageTurns.toFixed(1)}</strong></div>
               <div className="adminStatCard"><span>SIMULATED ACTIONS</span><strong>{stats.actionsCompleted}</strong></div>
@@ -244,32 +246,24 @@ export default function AdminExperience() {
 
         {settingsDraft && (
           <section className="adminPanel">
-            <div className="adminPanelHeading"><div><h3>Session limits and engine</h3><p>Applies to every customer demo.</p></div></div>
+            <div className="adminPanelHeading"><div><h3>Gemini Live engine and free-tier limits</h3><p>Every demo lasts exactly 60 seconds. Keep these caps at or below your project's free-tier limits in Google AI Studio (Rate limit page). Going over Google's limits is refused, never billed.</p></div></div>
             <form className="axSettings" onSubmit={saveSettings}>
-              <label className="axField"><span>Session length (seconds)</span><input type="number" min={15} max={600} value={settingsDraft.session_seconds} onChange={event => setSettingsDraft({ ...settingsDraft, session_seconds: Number(event.target.value) })} /></label>
-              <label className="axField"><span>Demos per user per day</span><input type="number" min={1} max={500} value={settingsDraft.daily_sessions_per_user} onChange={event => setSettingsDraft({ ...settingsDraft, daily_sessions_per_user: Number(event.target.value) })} /></label>
-              <label className="axField"><span>Desktop model</span>
-                <select value={settingsDraft.desktop_model} onChange={event => setSettingsDraft({ ...settingsDraft, desktop_model: event.target.value })}>
-                  {Object.entries(MODEL_INFO).map(([id, info]) => <option key={id} value={id}>{info.label} · {info.downloadMB} MB</option>)}
+              <label className="axField"><span>Model</span>
+                <select value={settingsDraft.live_model} onChange={event => setSettingsDraft({ ...settingsDraft, live_model: event.target.value })}>
+                  <option value="gemini-3.8-live">Gemini 3.8 Live (approved in the prototype)</option>
+                  <option value="gemini-2.5-flash-native-audio-latest">Gemini 2.5 Flash native audio</option>
+                  <option value="gemini-3.1-flash-live-preview">Gemini 3.1 Flash Live (legacy)</option>
                 </select>
               </label>
-              <label className="axField"><span>Phone and tablet model</span>
-                <select value={settingsDraft.mobile_model} onChange={event => setSettingsDraft({ ...settingsDraft, mobile_model: event.target.value })}>
-                  {Object.entries(MODEL_INFO).map(([id, info]) => <option key={id} value={id}>{info.label} · {info.downloadMB} MB</option>)}
+              <label className="axField"><span>Voice</span>
+                <select value={settingsDraft.live_voice} onChange={event => setSettingsDraft({ ...settingsDraft, live_voice: event.target.value })}>
+                  {['Puck', 'Kore', 'Charon', 'Aoede', 'Fenrir', 'Leda', 'Orus', 'Zephyr'].map(voice => <option key={voice}>{voice}</option>)}
                 </select>
               </label>
-              <label className="axField"><span>Speech recognition</span>
-                <select value={settingsDraft.stt_preference} onChange={event => setSettingsDraft({ ...settingsDraft, stt_preference: event.target.value as ExperienceSettings['stt_preference'] })}>
-                  <option value="auto">Auto (browser, then on-device Whisper)</option>
-                  <option value="browser">Browser speech recognition</option>
-                  <option value="whisper">Whisper on device (desktop, +41 MB)</option>
-                </select>
-              </label>
-              <div className="axChecks">
-                <label><input type="checkbox" checked={settingsDraft.allow_cpu_mode} onChange={event => setSettingsDraft({ ...settingsDraft, allow_cpu_mode: event.target.checked })} /> Allow processor (CPU) mode on desktops without WebGPU</label>
-                <label><input type="checkbox" checked={settingsDraft.allow_neural_voice} onChange={event => setSettingsDraft({ ...settingsDraft, allow_neural_voice: event.target.checked })} /> Offer the natural neural voice (Kokoro, +92 MB, desktop)</label>
-                <label><input type="checkbox" checked={settingsDraft.fallback_enabled} onChange={event => setSettingsDraft({ ...settingsDraft, fallback_enabled: event.target.checked })} /> Offer the labelled scripted preview on unsupported devices</label>
-              </div>
+              <label className="axField"><span>Demos at the same time (all visitors)</span><input type="number" min={1} max={50} value={settingsDraft.live_max_concurrent} onChange={event => setSettingsDraft({ ...settingsDraft, live_max_concurrent: Number(event.target.value) })} /></label>
+              <label className="axField"><span>Demos per 24 hours (all visitors)</span><input type="number" min={1} max={100000} value={settingsDraft.live_daily_cap} onChange={event => setSettingsDraft({ ...settingsDraft, live_daily_cap: Number(event.target.value) })} /></label>
+              <label className="axField"><span>Demos per visitor per day</span><input type="number" min={1} max={500} value={settingsDraft.daily_sessions_per_user} onChange={event => setSettingsDraft({ ...settingsDraft, daily_sessions_per_user: Number(event.target.value) })} /></label>
+              <label className="axField"><span>Demos per visitor in 10 minutes</span><input type="number" min={1} max={50} value={settingsDraft.live_visitor_burst} onChange={event => setSettingsDraft({ ...settingsDraft, live_visitor_burst: Number(event.target.value) })} /></label>
               <div className="axFormFooter">
                 {settingsMessage && <p className={`adminFormMessage ${settingsMessage.ok ? 'adminFormMessage--success' : 'adminFormMessage--error'}`}>{settingsMessage.text}</p>}
                 <button type="submit" className="btn btnPrimary">Save settings</button>
@@ -288,7 +282,7 @@ export default function AdminExperience() {
                   <div className="axAgentName"><strong>{agent.name}</strong><span>{agent.industry} · {agent.actions.length} actions · {agent.slug}</span></div>
                   <span className={`adminStatusBadge ${agent.enabled ? 'adminStatusBadge--live' : 'adminStatusBadge--paused'}`}>{agent.enabled ? 'Enabled' : 'Disabled'}</span>
                   <div className="axAgentActions">
-                    <button type="button" className="btn btnOutline" onClick={() => open(agent)} disabled={!plan}><FlaskConical size={15} aria-hidden="true" />Test</button>
+                    <button type="button" className="btn btnOutline" onClick={() => launchTest(agent)}><FlaskConical size={15} aria-hidden="true" />Test</button>
                     <button type="button" className="btn btnOutline" onClick={() => { setDraftError(null); setDraft(toDraft(agent)) }}><Pencil size={15} aria-hidden="true" />Edit</button>
                     <button type="button" className="btn btnOutline" onClick={() => void toggle(agent)}><Power size={15} aria-hidden="true" />{agent.enabled ? 'Disable' : 'Enable'}</button>
                   </div>
@@ -329,23 +323,20 @@ export default function AdminExperience() {
             </div>
             {draftError && <p className="xpFormError" role="alert">{draftError}</p>}
             <div className="xpControls">
-              <button type="button" className="btn btnOutline" onClick={testDraft} disabled={!plan}><FlaskConical size={15} aria-hidden="true" />Test unsaved changes</button>
+              <button type="button" className="btn btnOutline" onClick={testDraft}><FlaskConical size={15} aria-hidden="true" />Test unsaved changes</button>
               <button type="submit" className="btn btnPrimary" disabled={saving}>{saving ? 'Saving…' : 'Save agent'}</button>
             </div>
           </form>
         </div>
       )}
 
-      {active && plan && overview && (
+      {active && (
         <div className="xpOverlay">
           <AgentDemoConsole
             agent={active.agent}
-            plan={plan}
-            sessionSeconds={overview.settings.session_seconds}
             session={active.session}
-            modelCached={modelCached}
             testMode
-            onStart={() => launchTest(active.agent)}
+            onStart={() => launchTest(active.agent, testDraftConfig)}
             onClose={close}
           />
         </div>

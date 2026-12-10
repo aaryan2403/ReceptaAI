@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { GeminiLiveSession } from '../lib/geminiLive/session'
+import { GeminiLiveSession, prototypeStart } from '../lib/geminiLive/session'
 import type { LiveMetrics, LiveStatus, TranscriptLine } from '../lib/geminiLive/session'
 import './AdminGeminiLive.css'
 
@@ -66,7 +66,7 @@ export default function AdminGeminiLive() {
       onLevel: setLevel,
     })
     session.current = live
-    void live.start({ model, voice })
+    void live.start(prototypeStart({ model, voice }))
   }
 
   const active = status === 'connecting' || status === 'live'

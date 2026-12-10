@@ -1,4 +1,4 @@
-// Shared shapes for the AI Experience Centre. One engine reads these configs; agents are data, not code.
+// Shared shapes for the AI Experience Centre. One engine (Gemini Live) reads these configs; agents are data, not code.
 // The server validator (netlify/lib/experienceConfig.ts) enforces the same shape before anything is stored.
 
 export type ExperienceService = {
@@ -81,12 +81,10 @@ export type ExperienceAgent = {
 export type ExperienceSettings = {
   session_seconds: number
   daily_sessions_per_user: number
-  desktop_model: string
-  mobile_model: string
-  allow_cpu_mode: boolean
-  allow_neural_voice: boolean
-  stt_preference: 'auto' | 'browser' | 'whisper'
-  fallback_enabled: boolean
+  live_model: string
+  live_voice: string
+  live_max_concurrent: number
+  live_daily_cap: number
+  live_visitor_burst: number
 }
 
-export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }

@@ -8,9 +8,9 @@
 /login                /app.html      200
 /reset-password       /app.html      200
 /demo                 /app.html      200
-# Public AI Experience Centre: switched off until the replacement voice engine is approved (temporary redirect).
-/ai-experience-centre  /              302
-/try-ai               /              302
+# Public AI Experience Centre (Gemini Live engine)
+/ai-experience-centre  /app.html      200
+/try-ai               /ai-experience-centre   301
 /dashboard            /app.html      200
 /dashboard/*          /app.html      200
 /admin                /app.html      200

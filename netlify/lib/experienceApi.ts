@@ -3,13 +3,13 @@
 import { createHmac } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ConfigError, PUBLIC_AGENT_COLUMNS, validateAgentInput, validateSettingsInput } from './experienceConfig'
+import { agentTokenRequest, type LiveAgent, type LiveSettings } from './experienceLive'
+import { mintTokenFor, type MintResult } from './geminiLive'
 import { json } from './requestAuth'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const SETTINGS_COLUMNS = 'session_seconds, daily_sessions_per_user, desktop_model, mobile_model, allow_cpu_mode, allow_neural_voice, stt_preference, fallback_enabled'
-const MODES = ['webgpu', 'cpu', 'scripted']
-const STT = ['browser', 'whisper', 'text']
-const TTS = ['browser', 'kokoro', 'none']
+const SETTINGS_COLUMNS = 'session_seconds, daily_sessions_per_user, live_model, live_voice, live_max_concurrent, live_daily_cap, live_visitor_burst'
+const STT = ['gemini', 'text']
 const END_REASONS = ['timeout', 'user', 'error', 'navigation', 'abandoned']
 
 // Anonymous but stable per user, so daily limits work without storing who ran which demo.
@@ -21,6 +21,15 @@ export const experienceUserHash = (userId: string, secret: string) =>
 export const visitorKey = (request: Request, context: { ip?: string }) => {
   const ip = (context.ip || request.headers.get('x-nf-client-connection-ip') || '').trim()
   return ip && ip.length <= 64 ? `visitor:${ip}` : null
+}
+
+export const sameOrigin = (request: Request) => {
+  const origin = request.headers.get('origin')
+  if (!origin) return false
+  try {
+    const host = new URL(origin).host
+    return host === new URL(request.url).host || host === request.headers.get('x-forwarded-host')
+  } catch { return false }
 }
 
 const readBody = async (request: Request) => {
@@ -39,7 +48,56 @@ const loadSettings = async (db: SupabaseClient) => {
   return result.data
 }
 
-export const handleCustomerExperience = async (request: Request, db: SupabaseClient, userId: string, secret: string) => {
+export type LiveOptions = { apiKey: string | undefined; fetchImpl?: typeof fetch }
+
+// Plain-language reasons for every refusal. None of them is a fallback to another (paid) service.
+const START_REFUSALS: Record<string, [number, string]> = {
+  agent_unavailable: [404, 'This demo agent is not available right now.'],
+  daily_limit: [429, 'You have reached today\'s demo limit. Please try again tomorrow.'],
+  visitor_busy: [429, 'You already have a demo running. Close it before starting another one.'],
+  visitor_burst: [429, 'You have started several demos in a row. Please wait a few minutes and try again.'],
+  live_busy: [503, 'All of our free demo lines are busy right now. Please try again in a minute.'],
+  live_daily_cap: [503, 'Our free demo line has reached today\'s limit. Please come back tomorrow, or book a call with our team.'],
+}
+export const QUOTA_MESSAGE = 'Our free demo line has reached its limit for now. Please come back later, or book a call with our team.'
+
+type StartInput = { agentId: string | null; userHash: string; adminTest: boolean; deviceClass: string; browser: string; draft?: LiveAgent }
+
+// Reserve a slot atomically (caps, limits), then mint a single-use Gemini token locked to this agent's setup.
+const startLiveSession = async (db: SupabaseClient, live: LiveOptions, input: StartInput) => {
+  const result = await db.rpc('start_experience_live_session', {
+    p_agent_id: input.agentId, p_user_hash: input.userHash, p_device_class: input.deviceClass, p_browser: input.browser,
+    p_admin_test: input.adminTest,
+  })
+  if (result.error) {
+    const code = Object.keys(START_REFUSALS).find(key => result.error.message.includes(key))
+    if (code) { const [status, error] = START_REFUSALS[code]; return json(status, { error, code }) }
+    throw new Error('Could not start the demo.')
+  }
+  const row = Array.isArray(result.data) ? result.data[0] : result.data
+  if (!row) throw new Error('Could not start the demo.')
+  const [agent, settings] = await Promise.all([
+    input.draft ? Promise.resolve({ data: input.draft, error: null })
+      : db.from('experience_agents').select(PUBLIC_AGENT_COLUMNS).eq('id', input.agentId).maybeSingle(),
+    loadSettings(db),
+  ])
+  if (agent.error || !agent.data) throw new Error('Could not load the demo agent.')
+  const minted = await mintTokenFor(live.apiKey!, agentTokenRequest(agent.data as unknown as LiveAgent, settings as LiveSettings), live.fetchImpl)
+  if (!minted.ok) {
+    const failed = minted as Extract<MintResult, { ok: false }>
+    await db.from('experience_sessions').update({ status: 'failed', ended_at: new Date().toISOString(), end_reason: 'error', error_code: failed.quota ? 'quota' : 'token_failed' }).eq('id', row.id)
+    return json(failed.quota ? 503 : 502, failed.quota
+      ? { error: QUOTA_MESSAGE, code: 'quota' }
+      : { error: 'The live demo could not connect right now. Please try again in a minute.', code: 'token_failed' })
+  }
+  const issued = minted as Extract<MintResult, { ok: true }>
+  return json(201, {
+    sessionId: row.id, sessionSeconds: row.session_seconds, remaining: row.remaining,
+    live: { token: issued.token, endpoint: issued.endpoint, setup: issued.setup },
+  })
+}
+
+export const handleCustomerExperience = async (request: Request, db: SupabaseClient, userId: string, secret: string, live: LiveOptions) => {
   const userHash = experienceUserHash(userId, secret)
   if (request.method === 'GET') {
     const [agents, settings, used] = await Promise.all([
@@ -58,19 +116,11 @@ export const handleCustomerExperience = async (request: Request, db: SupabaseCli
 
   if (body.op === 'start') {
     if (typeof body.agentId !== 'string' || !UUID.test(body.agentId)) return json(400, { error: 'Choose a demo agent.' })
-    const result = await db.rpc('start_experience_session', {
-      p_agent_id: body.agentId, p_user_hash: userHash,
-      p_device_class: pick(body.deviceClass, ['desktop', 'mobile', 'tablet']) ?? 'unknown',
-      p_browser: shortText(body.browser, 30) ?? '',
+    if (!live.apiKey) return json(503, { error: 'The live demo is not available right now. Please try again later.' })
+    return startLiveSession(db, live, {
+      agentId: body.agentId, userHash, adminTest: false,
+      deviceClass: pick(body.deviceClass, ['desktop', 'mobile', 'tablet']) ?? 'unknown', browser: shortText(body.browser, 30) ?? '',
     })
-    if (result.error) {
-      if (/daily_limit/.test(result.error.message)) return json(429, { error: 'You have reached today\'s demo limit. Please try again tomorrow.' })
-      if (/agent_unavailable/.test(result.error.message)) return json(404, { error: 'This demo agent is not available right now.' })
-      throw new Error('Could not start the demo.')
-    }
-    const row = Array.isArray(result.data) ? result.data[0] : result.data
-    if (!row) throw new Error('Could not start the demo.')
-    return json(201, { sessionId: row.id, sessionSeconds: row.session_seconds, remaining: row.remaining })
   }
 
   if (typeof body.sessionId !== 'string' || !UUID.test(body.sessionId)) return json(400, { error: 'Invalid demo session.' })
@@ -82,10 +132,10 @@ export const handleCustomerExperience = async (request: Request, db: SupabaseCli
 
   if (body.op === 'ready') {
     if (session.status !== 'loading') return json(409, { error: 'Demo session already started.' })
+    // Mode, model and voice were recorded by the server at start; the browser only reports its startup time.
     const update = await db.from('experience_sessions').update({
       status: 'active', ready_at: new Date().toISOString(),
-      mode: pick(body.mode, MODES), model_id: shortText(body.modelId, 80), stt_engine: pick(body.stt, STT),
-      tts_engine: pick(body.tts, TTS), load_ms: clampInt(body.loadMs, 0, 3_600_000),
+      stt_engine: pick(body.stt, STT) ?? 'gemini', load_ms: clampInt(body.loadMs, 0, 3_600_000),
     }).eq('id', session.id).eq('user_hash', userHash)
     if (update.error) throw new Error('Could not update the demo session.')
     return json(200, { ok: true })
@@ -103,6 +153,7 @@ export const handleCustomerExperience = async (request: Request, db: SupabaseCli
       status: session.ready_at ? 'ended' : 'failed', ended_at: new Date(now).toISOString(), duration_seconds: duration,
       end_reason: reason, error_code: shortText(body.errorCode, 60),
       turns: clampInt(body.turns, 0, 1000), actions_completed: clampInt(body.actions, 0, 1000),
+      reply_latency_ms: body.replyLatencyMs === undefined || body.replyLatencyMs === null ? null : clampInt(body.replyLatencyMs, 0, 600_000),
     }).eq('id', session.id).eq('user_hash', userHash)
     if (update.error) throw new Error('Could not end the demo session.')
     return json(200, { ok: true, durationSeconds: duration })
@@ -112,7 +163,7 @@ export const handleCustomerExperience = async (request: Request, db: SupabaseCli
 
 type SessionRow = {
   agent_slug: string; status: string; mode: string | null; device_class: string; stt_engine: string | null
-  tts_engine: string | null; load_ms: number | null; turns: number; actions_completed: number; end_reason: string | null
+  tts_engine: string | null; load_ms: number | null; reply_latency_ms?: number | null; turns: number; actions_completed: number; end_reason: string | null
   error_code: string | null; started_at: string; duration_seconds: number | null; browser: string | null
 }
 
@@ -144,6 +195,11 @@ export const summariseExperienceSessions = (rows: SessionRow[]) => {
     readySessions: ready.length,
     failedSessions: rows.filter(row => row.status === 'failed').length,
     averageLoadMs: avg(ready.map(row => row.load_ms ?? 0).filter(Boolean)),
+    // Middle value of each demo's median reply time: robust to one slow network.
+    medianReplyLatencyMs: (() => {
+      const values = rows.map(row => row.reply_latency_ms).filter((v): v is number => typeof v === 'number').sort((a, b) => a - b)
+      return values.length ? values[Math.floor(values.length / 2)] : 0
+    })(),
     averageDurationSeconds: avg(ready.map(row => row.duration_seconds ?? 0)),
     averageTurns: avg(ready.map(row => row.turns)),
     actionsCompleted: rows.reduce((sum, row) => sum + row.actions_completed, 0),
@@ -154,14 +210,14 @@ export const summariseExperienceSessions = (rows: SessionRow[]) => {
   }
 }
 
-export const handleAdminExperience = async (request: Request, db: SupabaseClient) => {
+export const handleAdminExperience = async (request: Request, db: SupabaseClient, live: LiveOptions = { apiKey: undefined }, adminHash = '0'.repeat(32)) => {
   if (request.method === 'GET') {
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString()
     const [agents, settings, sessions] = await Promise.all([
       db.from('experience_agents').select(`${PUBLIC_AGENT_COLUMNS}, created_at, updated_at`).order('sort_order').order('name'),
       loadSettings(db),
-      db.from('experience_sessions').select('agent_slug, status, mode, device_class, stt_engine, tts_engine, load_ms, turns, actions_completed, end_reason, error_code, started_at, duration_seconds, browser')
-        .gte('started_at', since).order('started_at', { ascending: false }).limit(5000),
+      db.from('experience_sessions').select('agent_slug, status, mode, device_class, stt_engine, tts_engine, load_ms, reply_latency_ms, turns, actions_completed, end_reason, error_code, started_at, duration_seconds, browser')
+        .eq('admin_test', false).gte('started_at', since).order('started_at', { ascending: false }).limit(5000),
     ])
     if (agents.error) throw new Error('Could not load demo agents.')
     if (sessions.error) throw new Error('Could not load demo usage.')
@@ -171,6 +227,21 @@ export const handleAdminExperience = async (request: Request, db: SupabaseClient
   const body = await readBody(request)
   if (!body || typeof body !== 'object') return json(400, { error: 'Invalid JSON.' })
   try {
+    // Admin "Test" runs the same live engine; it counts against the global caps (Google's quota is shared) but is
+    // left out of usage statistics. A draft lets admins hear unsaved changes.
+    if (body.op === 'test') {
+      if (!live.apiKey) return json(503, { error: 'GEMINI_API_KEY is not set on the server.' })
+      const agentId = typeof body.agentId === 'string' && UUID.test(body.agentId) ? body.agentId : null
+      const draft = body.agent ? validateAgentInput(body.agent) as unknown as LiveAgent : undefined
+      if (!agentId && !draft) return json(400, { error: 'Choose an agent to test.' })
+      return await startLiveSession(db, live, { agentId: draft ? null : agentId, userHash: adminHash, adminTest: true, deviceClass: 'unknown', browser: 'admin', draft })
+    }
+    if (body.op === 'test-end') {
+      if (typeof body.sessionId !== 'string' || !UUID.test(body.sessionId)) return json(400, { error: 'Invalid demo session.' })
+      await db.from('experience_sessions').update({ status: 'ended', ended_at: new Date().toISOString(), end_reason: 'user' })
+        .eq('id', body.sessionId).eq('admin_test', true).in('status', ['loading', 'active'])
+      return json(200, { ok: true })
+    }
     if (body.op === 'create') {
       const agent = validateAgentInput(body.agent)
       const result = await db.from('experience_agents').insert(agent).select(PUBLIC_AGENT_COLUMNS).single()

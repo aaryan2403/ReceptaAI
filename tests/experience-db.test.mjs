@@ -88,9 +88,10 @@ test('validator rejects unsafe or broken configs', () => {
   assert.throws(() => validateAgentInput({ ...base, knowledge: { ...base.knowledge, records: [{ id: 'AB-1', summary: 'x' }] } }), /digits/)
   assert.throws(() => validateAgentInput({ ...base, greeting: 'x'.repeat(301) }), /Greeting/)
   assert.equal(validateAgentInput({ ...base, icon: '<script>' }).icon, 'bot')
-  assert.throws(() => validateSettingsInput({ session_seconds: 5, daily_sessions_per_user: 3, desktop_model: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', mobile_model: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', stt_preference: 'auto' }), /Session length/)
-  assert.throws(() => validateSettingsInput({ session_seconds: 60, daily_sessions_per_user: 3, desktop_model: 'gpt-4o', mobile_model: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', stt_preference: 'auto' }), /Desktop model/)
-  const ok = validateSettingsInput({ session_seconds: 60, daily_sessions_per_user: 3, desktop_model: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', mobile_model: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', stt_preference: 'whisper', allow_cpu_mode: true })
-  assert.equal(ok.stt_preference, 'whisper')
-  assert.equal(ok.allow_neural_voice, false)
+  const live = { daily_sessions_per_user: 3, live_model: 'gemini-3.8-live', live_voice: 'Puck', live_max_concurrent: 3, live_daily_cap: 300, live_visitor_burst: 3 }
+  assert.throws(() => validateSettingsInput({ ...live, live_model: 'gpt-4o' }), /Gemini Live model/)
+  assert.throws(() => validateSettingsInput({ ...live, live_daily_cap: 0 }), /Demos per day/)
+  const ok = validateSettingsInput({ ...live, session_seconds: 600 })
+  assert.equal(ok.live_voice, 'Puck')
+  assert.equal('session_seconds' in ok, false) // fixed at 60 seconds, not editable
 })

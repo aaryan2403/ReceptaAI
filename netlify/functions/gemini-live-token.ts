@@ -12,7 +12,8 @@ export default async (request: Request) => {
     const options = parseTokenOptions(await request.json().catch(() => ({})))
     if ('error' in options) return json(400, { error: options.error })
     const result = await mintLiveToken(apiKey, options)
-    if (!result.ok) return json(result.status, { error: result.message })
+    if (result.ok === false) return json(result.status, { error: result.message })
+    if (result.ok !== true) throw new Error('unreachable')
     return json(200, { token: result.token, endpoint: result.endpoint, setup: result.setup, maxSessionSeconds: result.maxSessionSeconds, expiresAt: result.expiresAt })
   } catch (error) {
     console.error('gemini-live-token', error instanceof Error ? error.message : error)

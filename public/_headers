@@ -28,17 +28,7 @@
   X-Robots-Tag: noindex, nofollow
 /admin
   X-Robots-Tag: noindex, nofollow
-# AI Experience Centre: cross-origin isolation lets the on-device CPU model use several threads (SharedArrayBuffer).
-# "credentialless" keeps cross-origin model downloads (Hugging Face, GitHub, jsDelivr) working without extra headers.
-/dashboard/experience
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: credentialless
-/admin/experience
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: credentialless
-/ai-experience-centre
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: credentialless
+# AI Experience Centre: Gemini Live needs no cross-origin isolation (no on-device model threads).
 
 /seo-manifest.json
   X-Robots-Tag: noindex

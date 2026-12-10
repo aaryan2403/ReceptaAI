@@ -4,12 +4,15 @@
 export const INPUT_RATE = 16000
 export const OUTPUT_RATE = 24000
 
+export type FunctionCall = { id: string; name: string; args: Record<string, unknown> }
+
 export type LiveEvent =
   | { type: 'setupComplete' }
   | { type: 'audio'; pcm: Int16Array }
   | { type: 'inputTranscript'; text: string }
   | { type: 'outputTranscript'; text: string }
   | { type: 'interrupted' }
+  | { type: 'toolCall'; calls: FunctionCall[] }
   | { type: 'turnComplete' }
   | { type: 'goAway'; timeLeft: string }
   | { type: 'usage'; totalTokens: number }
@@ -102,6 +105,9 @@ export const audioMessage = (pcm: Int16Array) => JSON.stringify({
 
 export const textMessage = (text: string) => JSON.stringify({ realtimeInput: { text } })
 
+export const toolResponseMessage = (responses: { id: string; name: string; response: Record<string, unknown> }[]) =>
+  JSON.stringify({ toolResponse: { functionResponses: responses } })
+
 type ServerMessage = {
   setupComplete?: unknown
   serverContent?: {
@@ -111,6 +117,7 @@ type ServerMessage = {
     interrupted?: boolean
     turnComplete?: boolean
   }
+  toolCall?: { functionCalls?: { id?: string; name?: string; args?: Record<string, unknown> }[] }
   goAway?: { timeLeft?: string }
   usageMetadata?: { totalTokenCount?: number }
   error?: { message?: string }
@@ -133,6 +140,9 @@ export const parseServerMessage = (raw: string): LiveEvent[] => {
     if (content.outputTranscription?.text) events.push({ type: 'outputTranscript', text: content.outputTranscription.text })
     if (content.turnComplete) events.push({ type: 'turnComplete' })
   }
+  const calls = (message.toolCall?.functionCalls ?? []).filter(call => call.name)
+    .map(call => ({ id: call.id ?? '', name: call.name!, args: call.args && typeof call.args === 'object' ? call.args : {} }))
+  if (calls.length) events.push({ type: 'toolCall', calls })
   if (message.goAway) events.push({ type: 'goAway', timeLeft: message.goAway.timeLeft ?? '' })
   if (message.usageMetadata?.totalTokenCount) events.push({ type: 'usage', totalTokens: message.usageMetadata.totalTokenCount })
   if (message.error) events.push({ type: 'error', message: message.error.message ?? 'Gemini reported an error.' })
@@ -140,10 +150,12 @@ export const parseServerMessage = (raw: string): LiveEvent[] => {
 }
 
 // Close codes Gemini uses carry the reason in `reason`; map the common ones to plain language.
-export const describeClose = (code: number, reason: string) => {
-  if (code === 1000) return 'Session ended.'
-  if (/quota|exhausted|rate/i.test(reason)) return 'The free Gemini quota is used up for now. Try again later.'
-  if (/token|auth|permission|expired/i.test(reason)) return 'The session token was rejected or expired. Start again.'
-  if (code === 1006) return 'The connection to Gemini dropped (network or firewall).'
-  return reason ? `Gemini closed the session: ${reason}` : `Gemini closed the session (code ${code}).`
+export const classifyClose = (code: number, reason: string): { kind: 'ended' | 'quota' | 'token' | 'network' | 'other'; message: string } => {
+  if (/quota|exhausted|rate.?limit|429/i.test(reason)) return { kind: 'quota', message: 'The free Gemini quota is used up for now. Try again later.' }
+  if (code === 1000) return { kind: 'ended', message: 'Session ended.' }
+  if (/token|auth|permission|expired/i.test(reason)) return { kind: 'token', message: 'The session token was rejected or expired. Start again.' }
+  if (code === 1006) return { kind: 'network', message: 'The connection to Gemini dropped (network or firewall).' }
+  return { kind: 'other', message: reason ? `Gemini closed the session: ${reason}` : `Gemini closed the session (code ${code}).` }
 }
+
+export const describeClose = (code: number, reason: string) => classifyClose(code, reason).message

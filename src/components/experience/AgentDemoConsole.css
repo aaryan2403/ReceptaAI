@@ -516,3 +516,22 @@
     margin-left: 0;
   }
 }
+
+/* Gemini Live: short connecting line (no download or loading screen) and measured speed. */
+.xpConnecting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: rgba(235, 244, 238, 0.75);
+  font-size: 13px;
+}
+
+.xpSpeed {
+  margin: 0;
+  color: rgba(235, 244, 238, 0.5);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.xpSpeed--admin { color: rgba(124, 245, 181, 0.85); }

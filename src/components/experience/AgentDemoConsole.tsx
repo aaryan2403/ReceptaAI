@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
-import { CircleCheck, Cpu, Download, Hand, Keyboard, LoaderCircle, Mic, MicOff, PhoneOff, Play, Send, TriangleAlert, X } from 'lucide-react'
+import { AudioLines, CircleCheck, Hand, Keyboard, LoaderCircle, Mic, MicOff, PhoneOff, Play, Send, TriangleAlert, X } from 'lucide-react'
 import type { ExperienceAgent } from '../../lib/experience/types'
-import type { EnginePlan } from '../../lib/experience/capabilities'
 import type { ExperienceSession, Phase } from '../../lib/experience/session'
 import { AgentIcon } from './agentIcons'
 import Waveform from './Waveform'
@@ -9,10 +8,7 @@ import './AgentDemoConsole.css'
 
 type Props = {
   agent: ExperienceAgent
-  plan: EnginePlan
-  sessionSeconds: number
   session: ExperienceSession | null
-  modelCached: boolean | null
   startDisabledReason?: string | null
   testMode?: boolean
   // Must create and start the session synchronously inside the click handler: browsers only allow microphone
@@ -22,22 +18,16 @@ type Props = {
 }
 
 const PHASE_LABEL: Record<Phase, string> = {
-  idle: 'Ready to start', preparing: 'Getting ready', loading: 'Loading AI', listening: 'Listening', thinking: 'Thinking',
+  idle: 'Ready to start', preparing: 'Connecting', listening: 'Listening', thinking: 'Thinking',
   speaking: 'Speaking', ended: 'Demo ended', error: 'Could not continue',
 }
 
 const formatClock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
-const engineSummary = (plan: EnginePlan) => {
-  if (plan.mode === 'scripted') return 'Scripted preview: pre-written example lines, not live AI'
-  const where = plan.mode === 'webgpu' ? 'On-device AI (graphics chip)' : 'On-device AI (processor, slower)'
-  const ears = plan.stt === 'browser' ? 'browser speech recognition' : plan.stt === 'whisper' ? 'Whisper speech recognition on this device' : 'typed input'
-  const voice = plan.tts === 'kokoro' ? 'natural neural voice' : plan.tts === 'browser' ? 'your browser\'s voice' : 'text replies'
-  return `${where} · ${plan.modelLabel} · ${ears} · ${voice}`
-}
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 
 export default function AgentDemoConsole(props: Props) {
-  const { agent, plan, onClose, testMode } = props
+  const { agent, onClose, testMode } = props
   return (
     <div className="xpConsole" role="dialog" aria-modal="true" aria-label={`${agent.name} live demo`}>
       <div className="xpConsoleHeader">
@@ -50,54 +40,35 @@ export default function AgentDemoConsole(props: Props) {
         </div>
         <button type="button" className="xpIconButton" onClick={onClose} aria-label="Close demo"><X size={18} /></button>
       </div>
-      <p className={`xpEngineLine${plan.mode === 'scripted' ? ' xpEngineLine--scripted' : ''}`}>
-        {plan.mode === 'scripted' ? <TriangleAlert size={14} aria-hidden="true" /> : <Cpu size={14} aria-hidden="true" />}
-        {engineSummary(plan)}
+      <p className="xpEngineLine">
+        <AudioLines size={14} aria-hidden="true" />
+        Live AI voice (Google Gemini) · real-time conversation · nothing to download
       </p>
       {props.session ? <LiveConsole key={props.session.id} {...props} session={props.session} /> : <PreStart {...props} />}
     </div>
   )
 }
 
-function PreStart({ plan, sessionSeconds, modelCached, startDisabledReason, onStart }: Props) {
-  const needsDownload = plan.downloadMB > 0 && modelCached !== true
+// Shown only when a demo cannot start yet (daily limit); otherwise demos start on the first tap.
+function PreStart({ startDisabledReason, onStart }: Props) {
   return (
     <div className="xpPreStart">
-      {plan.mode === 'scripted' ? (
-        <div className="xpNotice xpNotice--warning">
-          <TriangleAlert size={16} aria-hidden="true" />
-          <div>
-            <strong>This device cannot run the on-device AI model.</strong>
-            <p>You can watch a clearly labelled scripted preview instead. It shows example lines only. It does not understand speech or typing and is not the real AI.</p>
-            {plan.reasons.map(reason => <p key={reason}>{reason}</p>)}
-          </div>
+      <div className="xpNotice">
+        <Mic size={16} aria-hidden="true" />
+        <div>
+          <strong>Talk to the agent like a real phone call.</strong>
+          <p>Your browser will ask for microphone access. You can also type. The 60-second timer starts when the agent answers.</p>
         </div>
-      ) : (
-        <div className="xpNotice">
-          <Download size={16} aria-hidden="true" />
-          <div>
-            {needsDownload ? (
-              <>
-                <strong>One-time download: about {plan.downloadMB} MB</strong>
-                <p>The AI runs entirely in your browser, so it downloads once and is then kept on this device for future demos and every other agent. A Wi-Fi connection is recommended.</p>
-              </>
-            ) : <strong>The AI model is already on this device. Startup takes a few seconds.</strong>}
-            <p>Your {sessionSeconds}-second timer starts only once the agent is ready to talk, not while it loads.</p>
-            {plan.stt !== 'text' && <p>Your browser will ask for microphone access. You can also type instead.</p>}
-            {plan.stt === 'browser' && <p>Speech recognition is provided by your browser. Some browsers, including Chrome, send microphone audio to their own speech service to turn it into text.</p>}
-            {plan.reasons.map(reason => <p key={reason}>{reason}</p>)}
-          </div>
-        </div>
-      )}
+      </div>
       {startDisabledReason ? <p className="xpFormError">{startDisabledReason}</p> : null}
       <button type="button" className="btn btnPrimary xpStartButton" onClick={onStart} disabled={!!startDisabledReason}>
-        <Play size={16} aria-hidden="true" /> {plan.mode === 'scripted' ? 'Watch scripted preview' : needsDownload ? 'Download and start demo' : 'Start demo'}
+        <Play size={16} aria-hidden="true" /> Start demo
       </button>
     </div>
   )
 }
 
-function LiveConsole({ session, plan, onStart, onClose, startDisabledReason }: Props & { session: ExperienceSession }) {
+function LiveConsole({ session, onStart, onClose, startDisabledReason, testMode }: Props & { session: ExperienceSession }) {
   const subscribe = useCallback((notify: () => void) => session.subscribe(() => notify()), [session])
   const getSnapshot = useCallback(() => session.state, [session])
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
@@ -108,13 +79,13 @@ function LiveConsole({ session, plan, onStart, onClose, startDisabledReason }: P
   useEffect(() => {
     const element = transcriptRef.current
     if (element) element.scrollTop = element.scrollHeight
-  }, [state.transcript, state.interim])
+  }, [state.transcript])
 
   const live = state.phase === 'listening' || state.phase === 'thinking' || state.phase === 'speaking'
-  const loading = state.phase === 'preparing' || state.phase === 'loading'
+  const loading = state.phase === 'preparing'
   const finished = state.phase === 'ended' || state.phase === 'error'
   const urgent = live && state.secondsLeft <= 10
-  const canType = live && plan.mode !== 'scripted'
+  const canType = live
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -143,18 +114,14 @@ function LiveConsole({ session, plan, onStart, onClose, startDisabledReason }: P
         </div>
       </div>
 
-      {loading && state.progress && (
-        <div className="xpProgress">
-          <div className="xpProgressLabel"><LoaderCircle size={14} className="xpSpin" aria-hidden="true" />{state.progress.label}<span>{Math.round(state.progress.fraction * 100)}%</span></div>
-          <div className="xpProgressBar"><span style={{ width: `${Math.max(2, state.progress.fraction * 100)}%` }} /></div>
-          <p>The timer has not started yet. It begins when the agent is ready.</p>
-        </div>
+      {loading && (
+        <p className="xpConnecting"><LoaderCircle size={14} className="xpSpin" aria-hidden="true" />Connecting to the agent… the timer starts when it answers.</p>
       )}
 
       <Waveform phase={state.phase} muted={state.muted || state.inputMode === 'text'} getAnalysers={getAnalysers} />
 
       <div className="xpTranscript" ref={transcriptRef} aria-live="polite" aria-label="Conversation transcript">
-        {state.transcript.length === 0 && !state.interim && <p className="xpTranscriptEmpty">{loading ? 'The conversation will appear here.' : 'No conversation yet.'}</p>}
+        {state.transcript.length === 0 && <p className="xpTranscriptEmpty">{loading ? 'The conversation will appear here.' : 'No conversation yet.'}</p>}
         {state.transcript.map(entry => (
           <div key={entry.id} className={`xpLine xpLine--${entry.role}${entry.pending ? ' xpLine--pending' : ''}`}>
             {entry.role !== 'system' && <span className="xpLineWho">{entry.role === 'agent' ? 'Agent' : 'You'}</span>}
@@ -164,8 +131,14 @@ function LiveConsole({ session, plan, onStart, onClose, startDisabledReason }: P
             )}
           </div>
         ))}
-        {state.interim && <div className="xpLine xpLine--caller xpLine--pending"><span className="xpLineWho">You</span><p>{state.interim}</p></div>}
       </div>
+
+      {(state.startupMs !== null || state.replyLatencyMs !== null) && (
+        <p className={`xpSpeed${testMode ? ' xpSpeed--admin' : ''}`} aria-label="Connection speed">
+          {state.startupMs !== null && <>Connected in {seconds(state.startupMs)}</>}
+          {state.replyLatencyMs !== null && <> · replies in about {seconds(state.replyLatencyMs)}</>}
+        </p>
+      )}
 
       {state.notice && <p className="xpNotice xpNotice--inline"><TriangleAlert size={14} aria-hidden="true" />{state.notice}</p>}
       {state.error && <p className="xpFormError" role="alert">{state.error}</p>}
@@ -180,12 +153,12 @@ function LiveConsole({ session, plan, onStart, onClose, startDisabledReason }: P
             </form>
           )}
           <div className="xpControls">
-            {state.inputMode === 'voice' && plan.mode !== 'scripted' && (
+            {state.inputMode === 'voice' && (
               <button type="button" className={`btn btnOutline xpMicButton${state.muted ? ' xpMicButton--muted' : ''}`} onClick={() => session.toggleMute()} aria-pressed={state.muted}>
                 {state.muted ? <MicOff size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}{state.muted ? 'Unmute microphone' : 'Mute microphone'}
               </button>
             )}
-            {(state.phase === 'speaking' || state.phase === 'thinking') && plan.mode !== 'scripted' && (
+            {state.phase === 'speaking' && (
               <button type="button" className="btn btnOutline" onClick={() => session.interrupt()}><Hand size={16} aria-hidden="true" />Interrupt</button>
             )}
             <button type="button" className="btn xpEndButton" onClick={() => session.end('user')}><PhoneOff size={16} aria-hidden="true" />End demo</button>
@@ -195,7 +168,7 @@ function LiveConsole({ session, plan, onStart, onClose, startDisabledReason }: P
         <div className="xpEnded">
           <p>
             {state.endReason === 'timeout' ? `Time's up. The ${state.sessionSeconds}-second demo has ended. The microphone and audio have been stopped.`
-              : state.endReason === 'error' ? 'The demo stopped. The microphone and audio have been released.'
+              : state.endReason === 'error' ? 'The demo could not continue. The microphone and audio have been released.'
                 : 'Demo ended. The microphone and audio have been stopped.'}
             {state.actionsCompleted > 0 ? ` ${state.actionsCompleted} simulated action${state.actionsCompleted === 1 ? '' : 's'} completed.` : ''}
           </p>

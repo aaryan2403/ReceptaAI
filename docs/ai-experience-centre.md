@@ -1,129 +1,79 @@
 # AI Experience Centre
 
-Live voice demos of 18 industry receptionists inside the customer dashboard (`/dashboard/experience`), managed from
-`/admin/experience`. All AI runs **on the visitor's own device**. There is no Retell, OpenAI, Anthropic, ElevenLabs,
-Vapi or other paid inference/voice API, no phone number, and no new server. The existing receptionist, calls and
-billing code paths are not touched.
+Live voice demos of 18 industry receptionists. Two pages share the same code: the public page
+`/ai-experience-centre` (alias `/try-ai`, no account) and `/dashboard/experience` for signed-in customers. Admins manage
+the agents at `/admin/experience`. The voice engine is **Google Gemini Live on the free tier**, the same engine, audio
+pipeline, model and voice as the approved prototype (`/admin/gemini-live`). There are no model downloads and no Retell
+or paid APIs, and the paying-client receptionist, calls and billing code paths are not touched.
 
 ## How it works
 
 ```
-Browser (visitor's device)                                         Existing infrastructure (no new cost)
-──────────────────────────────────────────────────────────          ─────────────────────────────────────
-ExperienceCentre page ─► ExperienceSession (one per demo)           Netlify functions
-   │                         │                                         /experience        agents, limits, session stats
-   │                         ├─ Microphone (Web Audio, waveform)       /admin-experience  CRUD, settings, usage stats
-   │                         ├─ Speech in:  browser SpeechRecognition  Supabase (existing project)
-   │                         │             or Whisper tiny.en (worker)   experience_agents / _settings / _sessions
-   │                         ├─ Dialogue engine (dialogue.ts)
-   │                         │     retrieval, task slots, guardrails,  Free public CDNs (model files, cached by
-   │                         │     simulated actions, reply checks      the browser after the first download)
-   │                         ├─ Language model: WebLLM on WebGPU        huggingface.co, raw.githubusercontent.com,
-   │                         │     or Transformers.js on CPU (worker)   cdn.jsdelivr.net
-   │                         └─ Speech out: speechSynthesis or Kokoro (worker)
+Browser                                                     Netlify function (experience / experience-public)
+───────────────────────────────────────────                 ─────────────────────────────────────────────────
+Tap "Start demo" ── op:start ─────────────────────────────► start_experience_live_session (Supabase, atomic):
+                                                              caps and limits checked under one global lock
+                                                            mint single-use Gemini token (GEMINI_API_KEY stays here),
+◄──────────────── token + locked setup ─────────────────────  locked to: model, voice, agent prompt, agent functions
+Microphone (AudioWorklet, resampled to 16 kHz PCM)
+   └─ WebSocket directly to Google (BidiGenerateContentConstrained?access_token=…)
+       ◄─ 24 kHz speech, transcripts, function calls
+Function calls (bookings, lookups, tickets…) are answered in the browser as simulations from the agent's own data
+60-second countdown from "agent ready" ── op:end ─────────► duration, startup ms, reply latency, actions
 ```
 
-One engine serves every agent. An agent is data: greeting, personality, instructions, knowledge, actions and
-guardrails. Admins can add agents without code changes (`/admin/experience` → New agent).
+- One engine for every agent: `src/lib/geminiLive/` (shared with the prototype). `src/lib/experience/session.ts`
+  wraps it in the snapshot the demo console renders.
+- Agent → Gemini: `netlify/lib/experienceLive.ts` builds the system prompt from the greeting, personality,
+  instructions, knowledge (hours, location, facts, services and prices, FAQs, policies, open times) and guardrails
+  (emergency and restricted-advice responses, rules). It declares one function per demo action.
+- Demo actions: `src/lib/experience/actions.ts` completes them from the agent's fictional data. Bookings only accept
+  listed open times and never double-book, lookups find demo records by spoken digits, and quotes use listed prices
+  only. Each completed action shows the "simulated, nothing real was booked" chip with its reference.
+- Agents are still data: admins can add or edit agents without code changes, and test saved agents or unsaved
+  drafts from `/admin/experience`.
 
-### Each turn
+## Limits and abuse prevention (C$0)
 
-1. Speech becomes text (browser recogniser or on-device Whisper). Typing is always available too.
-2. `planTurn` (no model) does the deterministic work:
-   - finds relevant knowledge (BM25 over facts, FAQs, policies, services);
-   - tracks the active task (booking, lookup, ticket, message, quote) and fills its slots from the caller's words;
-   - completes simulated actions with a reference such as `PLB-4528`;
-   - applies guardrails: emergencies get a fixed safety reply with no model call, and requests for medical,
-     financial or legal advice are declined.
-3. The on-device language model writes the spoken reply from the agent prompt, the recent conversation and private
-   notes (task state and retrieved facts).
-4. `finaliseReply` checks the reply before it is spoken:
-   - drops invented prices, times or numbers, requests for sensitive data, meta-talk, and claims that something was
-     booked when it wasn't;
-   - removes the agent's own name used to address the caller, and gendered titles;
-   - requires agreement with a confidently retrieved fact (FAQ, hours, price);
-   - makes sure the booked day, reference or price is actually said;
-   - keeps the next question in mid-task replies.
-   Small models need this layer; it is why the 0.5B model is usable.
+The API key belongs to an AI Studio project on the **free tier, with no billing**. Requests over Google's limits are
+refused, never billed, and nothing falls back to another model or service.
 
-### Honesty rules
-
-- The countdown starts only when the agent is ready, never during downloads.
-- If the model takes too long (25 s on GPU, 45 s on CPU), the engine answers from the business data and shows the
-  notice: "The AI model is running slowly on this device, so that answer came straight from the business information."
-- Devices that cannot run a model get a **scripted preview**. It is labelled as pre-written examples in the card
-  button, the pre-start notice, the engine line and the transcript, and it accepts no input. Admins can turn it off.
-- Every simulated action is marked "simulated, nothing real was booked or changed". The demos use fictional data
-  only and never touch clients, calls, appointments or billing.
-
-## Technology choices
-
-| Need | Chosen | Why | Considered |
-| --- | --- | --- | --- |
-| Language model (GPU) | WebLLM (Apache-2.0), Qwen2.5-1.5B-Instruct q4f16 on desktop (~880 MB), Qwen2.5-0.5B q4f16 on phones/tablets (~290 MB); Llama-3.2-1B selectable | Fastest in-browser inference; models cached in Cache Storage; WebGPU ships in Chrome/Edge desktop, Chrome Android 121+, Safari 26 | Qwen3/SmolLM2 builds: weaker instruction following in tests |
-| Language model (no WebGPU) | Transformers.js v4 (Apache-2.0) + ONNX Runtime Web (MIT), Qwen2.5-0.5B-Instruct **q4** (~790 MB), desktop only, multi-threaded | Works anywhere WebAssembly runs | The `q8` build gave incoherent replies in evaluation (see below) |
-| Speech in | Browser `SpeechRecognition` (default), Whisper tiny.en q8 (~41 MB) on-device | Instant, no download; Whisper for browsers without recognition or when admins want fully on-device input | — |
-| Speech out | Browser `speechSynthesis` (default), Kokoro-82M (Apache-2.0, ~92 MB) optional on WebGPU desktops | Zero download by default; Kokoro is far more natural | **Supertonic**: weights under OpenRAIL-M (use restrictions) and no npm package. **Pocket TTS**: no official browser runtime, per-voice licensing unclear |
-
-### Model evaluation (same scripted calls, 10 agents, 42 caller turns; CPU timings from the build sandbox)
-
-| Model | Quality | Avg time per turn (4-core sandbox, CPU) |
+| Control | Where | Default |
 | --- | --- | --- |
-| Qwen2.5-1.5B q4 | Natural and accurate; completes every task; declines advice correctly | 15.3 s |
-| Qwen2.5-0.5B q4 + reply checks | Usable: facts and confirmations correct, some filler | 11.3 s |
-| Qwen2.5-0.5B q8 | Incoherent ("Thank you.", "Great job!") — rejected | — |
+| Demo length | Browser countdown from "ready"; Google stops the token 75 s after issue | 60 s (fixed) |
+| Token | Single use, must connect within 15 s, locked setup (prompt, functions, model, voice) | — |
+| Demos at the same time, all visitors | `live_max_concurrent` | 3 |
+| Demos per rolling 24 h, all visitors | `live_daily_cap` | 300 |
+| Demos per visitor per day | `daily_sessions_per_user` (visitor = HMAC of IP or account) | 20 |
+| Demos per visitor in 10 minutes | `live_visitor_burst` | 3 |
+| One demo at a time per visitor | always | — |
+| Request origin | public POSTs must come from the site's own pages | — |
+| Pause switch | `EXPERIENCE_PUBLIC_ENABLED=false` in Netlify (no deploy needed) | on |
 
-On a WebGPU machine, generation is typically a second or two per reply. The CPU path is a slower fallback and is
-labelled as such.
+Google publishes Live free-tier numbers only per project in AI Studio (**Dashboard → Rate limit**). Set the caps in
+`/admin/experience` at or below the numbers shown there. All caps are enforced in one Postgres function under one
+lock, so parallel starts cannot exceed them. A session that never reports its end stops counting after two minutes.
+
+Friendly messages: "All of our free demo lines are busy right now…" (concurrency) and "Our free demo line has reached
+today's limit…" (daily cap, or Google's own quota refusal).
+
+## Measurements
+
+Each demo reports two numbers, shown in the console and in admin stats:
+- **Connection startup** (`load_ms`): tap until the agent is ready to talk (token, microphone, WebSocket, setup).
+- **Reply latency** (`reply_latency_ms`): the median, per demo, of the time from the end of the caller's speech to
+  the first sound of the answer, including Gemini's end-of-speech detection. The target is below 1.2 s.
 
 ## Data
 
-Migrations: `supabase/migrations/20261209180000_ai_experience_centre.sql` (schema, RLS, limits) and
-`20261209180100_seed_experience_agents.sql`, which is generated from `supabase/seed/experience-agents.json` by
-`node scripts/generate-experience-seed.mjs`.
-
-- `experience_agents`: agent configs (fictional businesses).
-- `experience_settings`: one row holding session length (default 60 s), daily demos per user, models, CPU mode,
-  neural voice, speech preference and scripted fallback.
-- `experience_sessions`: anonymous usage. The user is stored as an HMAC hash; no transcripts or audio are kept.
-  The server enforces the daily limit and caps durations.
-
-All three tables are service-role only (RLS enabled, no anon/authenticated grants). Optional env var:
-`EXPERIENCE_HASH_SECRET` (falls back to the Supabase secret key).
-
-## Hosting notes
-
-- `public/_headers` makes `/dashboard/experience` and `/admin/experience` cross-origin isolated
-  (`COOP: same-origin`, `COEP: credentialless`), so the CPU model can use several threads. `/assets/*` also carries
-  `COEP: credentialless`, which isolated pages require for their workers and which other pages ignore.
-- Workers are built as ES modules (`worker.format = 'es'` in `vite.config.ts`).
-- Model weights come from the Hugging Face CDN, WebLLM model libraries from GitHub, and ONNX Runtime wasm from
-  jsDelivr. All are free and are not served by Netlify, so demos add no Netlify bandwidth beyond the page code.
+Migrations: `20261209180000_ai_experience_centre.sql`, `20261209180100_seed_experience_agents.sql` and
+`20261210090000_experience_gemini_live.sql`. The last one is additive: live settings columns, metrics columns and
+`start_experience_live_session`. No transcripts or audio are stored, and users are stored only as HMAC hashes.
+Visitors' audio goes directly to Google. Free-tier usage may be used by Google to improve its products, so the
+page asks visitors not to share personal information.
 
 ## Tests
 
-- `node --test tests/experience-*.test.mjs`: schema and limits on PGlite, function handlers, and the dialogue engine
-  across all agents and actions.
-- Browser end-to-end checks covered: desktop CPU mode with the real model, WebGPU/WebLLM through a software GPU,
-  spoken input through on-device Whisper, microphone denied, iPhone and Pixel emulation, and the admin page.
-
-## Limits
-
-- First use downloads 290–880 MB (once per device, then cached). Recommend Wi-Fi.
-- Phones without WebGPU (older Android, iOS before Safari 26, Firefox Android) get the labelled scripted preview.
-- Chrome's `SpeechRecognition` sends audio to Google's free speech service. Choose "Whisper on device" in admin
-  settings to keep speech on-device on desktops.
-- Small on-device models are less polished than hosted models. The reply checks keep facts and actions correct, but
-  wording can be plain.
-
-## Public page (no account)
-
-- URL: `https://recepta.ca/ai-experience-centre` (alias `/try-ai`). Linked from the site navigation
-  ("AI Experience Centre") and the homepage ("Try Our AI — Free"). Signed-in customers also keep
-  `/dashboard/experience`.
-- Same 18 agents, settings and 60-second sessions. Calls go to `netlify/functions/experience-public.ts`, which
-  reuses the customer handler with a visitor key derived from the IP address; only an HMAC hash is stored, so the
-  daily limit (`daily_sessions_per_user`) applies per visitor address.
-- Served from the app shell (not prerendered) and marked `noindex`; `public/_headers` gives it the same
-  cross-origin isolation headers as the dashboard page. Links to it are plain `<a>` links so the browser loads it
-  fresh and receives those headers.
+`node --test tests/experience-*.test.mjs tests/gemini-live.test.mjs` covers the schema and caps on PGlite (including
+parallel starts), token locking with a fake Google endpoint, prompts and functions for all 18 agents, the demo action
+simulator and the protocol and audio helpers.

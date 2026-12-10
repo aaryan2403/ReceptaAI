@@ -8,9 +8,9 @@ export const EXPERIENCE_ICONS = [
   'monitor', 'users', 'headphones', 'building', 'truck', 'graduation-cap', 'utensils', 'bot', 'briefcase', 'heart',
   'scissors', 'paw-print', 'dumbbell', 'scale',
 ] as const
-export const EXPERIENCE_MODELS = [
-  'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', 'Llama-3.2-1B-Instruct-q4f16_1-MLC',
-] as const
+// Gemini Live models with a free tier, and the prebuilt voices (same lists as the prototype and the database checks).
+export const LIVE_MODEL_IDS: string[] = ['gemini-3.8-live', 'gemini-2.5-flash-native-audio-latest', 'gemini-3.1-flash-live-preview']
+export const LIVE_VOICE_IDS: string[] = ['Puck', 'Kore', 'Charon', 'Aoede', 'Fenrir', 'Leda', 'Orus', 'Zephyr']
 
 export class ConfigError extends Error {}
 
@@ -153,21 +153,16 @@ export const validateSettingsInput = (value: unknown) => {
     if (!Number.isInteger(number) || number < min || number > max) fail(`${field} must be a whole number from ${min} to ${max}.`)
     return number
   }
-  const model = (input: unknown, field: string) => {
-    if (!EXPERIENCE_MODELS.includes(input as typeof EXPERIENCE_MODELS[number])) fail(`${field} must be one of the supported on-device models.`)
-    return input as string
-  }
-  const stt = value.stt_preference
-  if (!['auto', 'browser', 'whisper'].includes(stt as string)) fail('Speech recognition preference must be auto, browser or whisper.')
+  if (!LIVE_MODEL_IDS.includes(value.live_model as string)) fail('Choose a supported Gemini Live model.')
+  if (!LIVE_VOICE_IDS.includes(value.live_voice as string)) fail('Choose a supported voice.')
+  // Session length is fixed at 60 seconds for Gemini Live demos and is not editable.
   return {
-    session_seconds: int(value.session_seconds, 'Session length', 15, 600),
-    daily_sessions_per_user: int(value.daily_sessions_per_user, 'Daily sessions per user', 1, 500),
-    desktop_model: model(value.desktop_model, 'Desktop model'),
-    mobile_model: model(value.mobile_model, 'Mobile model'),
-    allow_cpu_mode: value.allow_cpu_mode === true,
-    allow_neural_voice: value.allow_neural_voice === true,
-    stt_preference: stt as 'auto' | 'browser' | 'whisper',
-    fallback_enabled: value.fallback_enabled !== false,
+    daily_sessions_per_user: int(value.daily_sessions_per_user, 'Daily demos per visitor', 1, 500),
+    live_model: value.live_model as string,
+    live_voice: value.live_voice as string,
+    live_max_concurrent: int(value.live_max_concurrent, 'Demos at the same time', 1, 50),
+    live_daily_cap: int(value.live_daily_cap, 'Demos per day (all visitors)', 1, 100000),
+    live_visitor_burst: int(value.live_visitor_burst, 'Demos per visitor in 10 minutes', 1, 50),
   }
 }
 
