@@ -83,7 +83,7 @@
 
 @media (max-width: 700px) {
   .heroFilm {
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 4 / 5;
     margin-top: 40px;
     border-radius: 18px;
   }

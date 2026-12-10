@@ -9,7 +9,7 @@ import './HeroFilm.css'
 const PORTRAIT_QUERY = '(max-width: 700px)'
 const FILM = {
   landscape: { src: '/media/recepta-film-16x9.mp4', poster: '/media/recepta-film-16x9.webp' },
-  portrait: { src: '/media/recepta-film-16x9.mp4', poster: '/media/recepta-film-16x9.webp' },
+  portrait: { src: '/media/recepta-film-4x5.mp4', poster: '/media/recepta-film-4x5.webp' },
 }
 // The film opens on black; start just after its fade-in so the poster hands over cleanly.
 const START_AT = 0.8
@@ -69,7 +69,7 @@ export default function HeroFilm() {
   return (
     <figure className="heroFilm" ref={frameRef} data-status={status}>
       <picture>
-        <source media={PORTRAIT_QUERY} srcSet={FILM.portrait.poster} width={1080} height={1350} />
+        <source media={PORTRAIT_QUERY} srcSet={FILM.portrait.poster} width={864} height={1080} />
         <img
           className="heroFilmPoster"
           src={FILM.landscape.poster}
