@@ -40,7 +40,7 @@ function useCameraPath() {
   }, []);
 }
 
-const CameraRig: React.FC<{ frame: number; portrait: boolean }> = ({ frame, portrait }) => {
+const CameraRig: React.FC<{ frame: number; portrait: boolean; backdrop: boolean }> = ({ frame, portrait, backdrop }) => {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const path = useCameraPath();
   useLayoutEffect(() => {
@@ -56,7 +56,7 @@ const CameraRig: React.FC<{ frame: number; portrait: boolean }> = ({ frame, port
     const forward = l.clone().sub(p).normalize();
     const right = forward.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
     const up = right.clone().cross(forward).normalize();
-    const titleRoom = 1 - ramp(frame, T.brand - 40, T.brand, easeInOut);
+    const titleRoom = backdrop ? 0 : 1 - ramp(frame, T.brand - 40, T.brand, easeInOut);
     if (portrait) l.addScaledVector(up, -0.16 * dist * titleRoom);
     else l.addScaledVector(right, -0.16 * dist * titleRoom);
     // Hand-held breathing: tiny, smooth drift.
@@ -68,11 +68,11 @@ const CameraRig: React.FC<{ frame: number; portrait: boolean }> = ({ frame, port
     camera.far = 40;
     camera.lookAt(l);
     camera.updateProjectionMatrix();
-  }, [frame, camera, path, portrait]);
+  }, [frame, camera, path, portrait, backdrop]);
   return null;
 };
 
-export const Scene: React.FC<{ frame: number; portrait: boolean }> = ({ frame, portrait }) => {
+export const Scene: React.FC<{ frame: number; portrait: boolean; backdrop?: boolean }> = ({ frame, portrait, backdrop = false }) => {
   const businessScreen = usePhoneScreen(useCallback(drawBusinessScreen, []), frame);
   const ownerScreen = usePhoneScreen(useCallback(drawOwnerScreen, []), frame);
 
@@ -88,7 +88,7 @@ export const Scene: React.FC<{ frame: number; portrait: boolean }> = ({ frame, p
   const voice = voiceAt(frame);
   const ribbon = ramp(frame, T.answered + 6, T.voice + 20) * (1 - ramp(frame, T.capture - 10, T.capture + 14));
   const ownerWake = ramp(frame, T.owner + 8, T.owner + 22);
-  const sceneFade = 1 - ramp(frame, T.brand, T.brand + 30, easeInOut);
+  const sceneFade = backdrop ? 1 : 1 - ramp(frame, T.brand, T.brand + 30, easeInOut);
 
   const screenLight = useMemo(() => new THREE.Color(), []);
   screenLight.set(missed > 0.4 ? MISSED_RED : BRAND_GREEN);
@@ -130,7 +130,7 @@ export const Scene: React.FC<{ frame: number; portrait: boolean }> = ({ frame, p
       <pointLight position={[OWNER_POS.x, OWNER_POS.y + 0.35, OWNER_POS.z]} distance={2.2} decay={2} intensity={ownerWake * 2.4 * sceneFade} color="#7dffb0" />
       <spotLight position={[4.2, 3, 3.5]} angle={0.45} penumbra={1} intensity={ramp(frame, T.booking + 60, T.owner + 20) * 18 * sceneFade} color="#f0f4f1" target-position={[OWNER_POS.x, OWNER_POS.y, OWNER_POS.z]} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
 
-      <CameraRig frame={frame} portrait={portrait} />
+      <CameraRig frame={frame} portrait={portrait} backdrop={backdrop} />
 
       {/* Floor: dark satin surface that catches reflections and shadows */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]} receiveShadow>

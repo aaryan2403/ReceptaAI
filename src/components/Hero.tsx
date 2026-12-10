@@ -5,8 +5,9 @@ import HeroFilm from './HeroFilm'
 
 export default function Hero({ onBook }: { onBook: () => void }) {
   return (
-    <section className="hero heroNew" id="top">
-      <div className="container heroNewInner heroNewInnerFilm">
+    <section className="hero heroNew heroWithFilm" id="top">
+      <HeroFilm />
+      <div className="container heroNewInner">
         <div className="heroNewGlow" />
 
         <div className="heroNewContent">
@@ -50,8 +51,6 @@ export default function Hero({ onBook }: { onBook: () => void }) {
             <span>Clear follow-up</span>
           </div>
         </div>
-
-        <HeroFilm />
       </div>
     </section>
   )
