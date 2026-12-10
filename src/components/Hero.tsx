@@ -1,19 +1,20 @@
 import { Sparkles } from 'lucide-react'
 import { CalendarIcon, ArrowRightIcon } from './icons'
 import { PUBLIC_EXPERIENCE_ENABLED, PUBLIC_EXPERIENCE_PATH } from '../lib/experience/paths'
-import SplitText from './motion/SplitText'
-import LiveCallVoice from './motion/LiveCallVoice'
+import HeroFilm from './HeroFilm'
 
 export default function Hero({ onBook }: { onBook: () => void }) {
   return (
     <section className="hero heroNew" id="top">
-      <div className="container heroNewInner">
+      <div className="container heroNewInner heroNewInnerFilm">
+        <div className="heroNewGlow" />
+
         <div className="heroNewContent">
           <h1 className="heroNewEyebrow">
             AI RECEPTIONIST &amp; PHONE ANSWERING FOR CANADIAN BUSINESSES
           </h1>
 
-          <SplitText tag="p" text="RECEPTA" className="heroNewTitle" splitType="chars" delay={45} duration={1.2} startDelay={0.1} />
+          <p className="heroNewTitle">RECEPTA</p>
 
           <p className="heroNewSubtitle">
             A clear first response. A captured next step.
@@ -41,8 +42,6 @@ export default function Hero({ onBook }: { onBook: () => void }) {
             </a>
           </div>
 
-          <LiveCallVoice />
-
           <div className="heroNewProof">
             <span>24/7 call answering</span>
             <span className="heroProofDot" />
@@ -51,6 +50,8 @@ export default function Hero({ onBook }: { onBook: () => void }) {
             <span>Clear follow-up</span>
           </div>
         </div>
+
+        <HeroFilm />
       </div>
     </section>
   )

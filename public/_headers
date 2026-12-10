@@ -11,6 +11,10 @@
 /og/*
   Cache-Control: public, max-age=604800
 
+# Hero product film and posters (rendered from /video). Rename the files when the film changes.
+/media/*
+  Cache-Control: public, max-age=604800
+
 # Private and utility routes must never be indexed (defence in depth alongside auth + meta robots).
 /app.html
   X-Robots-Tag: noindex, nofollow

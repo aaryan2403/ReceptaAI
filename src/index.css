@@ -890,31 +890,3 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .consentBanner .consentAccept { background:#81e7a6; border-color:#81e7a6; color:#102519; }
 @media (max-width:640px) { .consentBanner { flex-direction:column; align-items:stretch; } .consentBanner>div>button { flex:1; } }
 .routeLoading { min-height:100vh; background:#0c100e; }
-
-/* Smooth page-to-page transitions between marketing pages (cross-document View Transitions).
-   Browsers without support simply navigate as before. The header stays put while the page changes. */
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-
-  ::view-transition-old(root) {
-    animation: 220ms cubic-bezier(0.65, 0, 0.35, 1) both pageOut;
-  }
-
-  ::view-transition-new(root) {
-    animation: 320ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both pageIn;
-  }
-
-  .navMinimal {
-    view-transition-name: site-nav;
-  }
-}
-
-@keyframes pageOut {
-  to { opacity: 0; transform: translateY(-6px); }
-}
-
-@keyframes pageIn {
-  from { opacity: 0; transform: translateY(8px); }
-}

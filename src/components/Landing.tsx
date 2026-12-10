@@ -1,6 +1,5 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
-import { LazyMotion, useReducedMotion } from 'motion/react'
 import ContactModal from './ContactModal'
 import Hero from './Hero'
 import Navbar from './Navbar'
@@ -28,13 +27,7 @@ import {
   WrenchIcon,
   ZapIcon,
 } from './icons'
-import CallStory from './motion/CallStory'
-import { AnimatedBackground } from './motion/AnimatedBackground'
-import { TransitionPanel } from './motion/TransitionPanel'
-import './motion/Motion.css'
-
-// Motion's animation features load after first paint; components render static until then.
-const loadMotionFeatures = () => import('./motion/motionFeatures').then((mod) => mod.default)
+import useTilt from '../hooks/useTilt'
 import { industries as industryPages } from '../content/industries'
 import { articles } from '../content/blog'
 import { track } from '../lib/analytics'
@@ -50,15 +43,15 @@ function FeatureCard({
   description: string
   icon: IconComponent
 }) {
+  const tilt = useTilt(10)
+
   return (
-    <div className="featureRow">
-      <span className="featureRowIcon" aria-hidden="true">
-        <Icon size={18} />
-      </span>
-      <div>
-        <h3 className="featureRowTitle">{title}</h3>
-        <p className="featureRowDesc">{description}</p>
+    <div className="featureCard" onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave}>
+      <div className="featureIcon">
+        <Icon size={20} />
       </div>
+      <div className="featureTitle">{title}</div>
+      <div className="featureDesc">{description}</div>
     </div>
   )
 }
@@ -78,8 +71,10 @@ function WorkCard({
   domain: string
   accent: string
 }) {
+  const tilt = useTilt(8)
+
   return (
-    <article className="workCard">
+    <article className="workCard" onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave}>
       <div className="workThumb" style={{ background: accent }}>
         <div className="workChrome" aria-hidden="true">
           <span className="workDot" />
@@ -115,6 +110,16 @@ function WorkCard({
         </a>
       </div>
     </article>
+  )
+}
+
+function TiltCard({ className, children }: { className: string; children: ReactNode }) {
+  const tilt = useTilt(10)
+
+  return (
+    <div className={className} onMouseMove={tilt.onMouseMove} onMouseLeave={tilt.onMouseLeave}>
+      {children}
+    </div>
   )
 }
 
@@ -215,20 +220,18 @@ export default function Landing() {
   const [showContact, setShowContactState] = useState(false)
   const setShowContact = (open: boolean) => { if (open) track('demo_request_open', { location: 'homepage' }); setShowContactState(open) }
 
-  // Rotates through industries until the visitor interacts with the panel (or asks for less motion).
-  const [industryPaused, setIndustryPaused] = useState(false)
-  const reduceMotion = useReducedMotion()
   useEffect(() => {
-    if (industryPaused || reduceMotion) return
     const interval = window.setInterval(() => {
       setActiveIndustry((current) => (current + 1) % industries.length)
     }, 5000)
 
     return () => window.clearInterval(interval)
-  }, [industries.length, industryPaused, reduceMotion])
+  }, [industries.length])
+
+  const activeDetails = industries[activeIndustry]
 
   return (
-    <LazyMotion features={loadMotionFeatures} strict>
+    <>
       <Navbar onBook={() => setShowContact(true)} />
       <main>
         <Hero onBook={() => setShowContact(true)} />
@@ -247,7 +250,7 @@ export default function Landing() {
               </p>
             </div>
 
-            <div className="featureList">
+            <div className="featureGrid">
               <FeatureCard
                 icon={PhoneIcon}
                 title="Intelligent call handling"
@@ -318,8 +321,6 @@ export default function Landing() {
           </div>
         </section>
 
-        <CallStory />
-
         <section className="section" id="industries">
           <div className="container">
             <div className="split">
@@ -358,57 +359,45 @@ export default function Landing() {
                 </nav>
               </div>
 
-              <div className="panel industryPanel" onPointerEnter={() => setIndustryPaused(true)} onFocus={() => setIndustryPaused(true)}>
-                <TransitionPanel activeIndex={activeIndustry} className="industryPanelBody">
-                  {industries.map((industry) => (
-                    <div key={industry.name}>
-                      <div className="panelHead">
-                        <span className="panelHeadIcon">
-                          <industry.icon size={18} />
-                        </span>
-                        <span className="panelHeadName">{industry.name}</span>
-                      </div>
-
-                      <div className="panelRow">
-                        <div className="panelItem">
-                          <div className="panelLabel">
-                            <ShieldIcon size={12} />
-                            Best for
-                          </div>
-                          <div className="panelValue">{industry.bestFor}</div>
-                        </div>
-                        <div className="panelItem">
-                          <div className="panelLabel">
-                            <TrendingUpIcon size={12} />
-                            Example use
-                          </div>
-                          <div className="panelValue">{industry.typicalLift}</div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </TransitionPanel>
-
-                <div className="chipGrid" role="group" aria-label="Choose an industry">
-                  <AnimatedBackground
-                    value={industries[activeIndustry].name}
-                    onValueChange={(name) => { setIndustryPaused(true); setActiveIndustry(industries.findIndex((item) => item.name === name)) }}
-                  >
-                    {industries.map((industry, index) => (
-                      <button
-                        key={industry.name}
-                        data-id={industry.name}
-                        type="button"
-                        className={`chip ${index === activeIndustry ? 'chipActive' : ''}`}
-                        aria-pressed={index === activeIndustry}
-                      >
-                        <industry.icon size={13} />
-                        {industry.name}
-                      </button>
-                    ))}
-                  </AnimatedBackground>
+              <TiltCard className="panel">
+                <div className="panelHead">
+                  <span className="panelHeadIcon">
+                    <activeDetails.icon size={18} />
+                  </span>
+                  <span className="panelHeadName">{activeDetails.name}</span>
                 </div>
-              </div>
+
+                <div className="panelRow">
+                  <div className="panelItem">
+                    <div className="panelLabel">
+                      <ShieldIcon size={12} />
+                      Best for
+                    </div>
+                    <div className="panelValue">{activeDetails.bestFor}</div>
+                  </div>
+                  <div className="panelItem">
+                    <div className="panelLabel">
+                      <TrendingUpIcon size={12} />
+                      Example use
+                    </div>
+                    <div className="panelValue">{activeDetails.typicalLift}</div>
+                  </div>
+                </div>
+
+                <div className="chipGrid">
+                  {industries.map((industry, index) => (
+                    <button
+                      key={industry.name}
+                      type="button"
+                      className={`chip ${index === activeIndustry ? 'chipActive' : ''}`}
+                      onClick={() => setActiveIndustry(index)}
+                    >
+                      <industry.icon size={13} />
+                      {industry.name}
+                    </button>
+                  ))}
+                </div>
+              </TiltCard>
             </div>
           </div>
         </section>
@@ -459,7 +448,7 @@ export default function Landing() {
 
             <div className="pricingGrid">
               {pricingPlans.map((plan, index) => (
-                <div key={plan.name} className="pricingCard">
+                <TiltCard key={plan.name} className="pricingCard">
                   <div className="pricingHead">
                     <span className="pricingIcon">
                       {index === 0 ? <CalendarIcon size={18} /> : <PhoneIcon size={18} />}
@@ -485,7 +474,7 @@ export default function Landing() {
                     <CalendarIcon size={17} />
                     Book a Demo
                   </button>
-                </div>
+                </TiltCard>
               ))}
             </div>
             <p className="sectionSubtitle" style={{ marginTop: '24px', textAlign: 'center' }}>
@@ -656,6 +645,6 @@ export default function Landing() {
           </div>
         </footer>
       </main>
-    </LazyMotion>
+    </>
   )
 }
