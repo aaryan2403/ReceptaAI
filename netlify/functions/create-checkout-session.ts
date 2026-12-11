@@ -1,3 +1,4 @@
+import { ensureInitialCheckout, InitialCheckoutUnavailable, initialStripe } from '../lib/initialCheckout'
 import { loadServiceAccess, serviceDeployment } from '../lib/serviceAccess'
 import { json } from '../lib/requestAuth'
 import { configuredStripeKey } from '../lib/subscriptionConfiguration'
@@ -87,33 +88,12 @@ export default async (request: Request) => {
       )
     }
 
-    const { monthlyMinutes } = await request.json()
-
-    const minutes = Number(monthlyMinutes)
-
-    if (
-      !Number.isFinite(minutes) ||
-      minutes < 1 ||
-      minutes > MAX_MONTHLY_MINUTES
-    ) {
-      return new Response(
-        JSON.stringify({
-          error:
-            'Monthly minutes must be between 1 and 100,000,000.',
-        }),
-        {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      )
-    }
-
     const {
       data: currentSubscription,
       error: subscriptionError,
     } = await supabaseAdmin
       .from('subscriptions')
-      .select('status, stripe_subscription_id, stripe_customer_id, plan_name, monthly_minutes, ai_model_id, pii_redaction_enabled, safety_guardrails_enabled, extra_phone_numbers, pending_configuration, configuration_revision')
+      .select('status, onboarding_billing, stripe_subscription_id, stripe_customer_id, plan_name, monthly_minutes, ai_model_id, pii_redaction_enabled, safety_guardrails_enabled, extra_phone_numbers, pending_configuration, configuration_revision')
       .eq('client_id', user.id)
       .maybeSingle()
 
@@ -136,6 +116,32 @@ export default async (request: Request) => {
         }),
         {
           status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      )
+    }
+
+    if (currentSubscription.onboarding_billing && !currentSubscription.stripe_subscription_id) {
+      const { session, attempt } = await ensureInitialCheckout(supabaseAdmin, initialStripe(deployment.preview), user.id, deployment)
+      return json(200, { success: true, url: session.url, monthlyTotal: attempt.configuration.monthly_price })
+    }
+
+    const { monthlyMinutes } = await request.json()
+
+    const minutes = Number(monthlyMinutes)
+
+    if (
+      !Number.isFinite(minutes) ||
+      minutes < 1 ||
+      minutes > MAX_MONTHLY_MINUTES
+    ) {
+      return new Response(
+        JSON.stringify({
+          error:
+            'Monthly minutes must be between 1 and 100,000,000.',
+        }),
+        {
+          status: 400,
           headers: { 'Content-Type': 'application/json' },
         }
       )
@@ -521,6 +527,7 @@ export default async (request: Request) => {
       }
     )
   } catch (error) {
+    if (error instanceof InitialCheckoutUnavailable) return json(409, { error: error.message })
     console.error(
       'Create checkout session error:',
       error

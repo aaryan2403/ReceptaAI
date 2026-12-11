@@ -213,7 +213,8 @@ export default function AdminServiceAccess({ clientId, onSaved }: { clientId: st
   }
 
   const canRevoke = access && (access.saved_grant_mode || (access.mode === 'automatic' && access.source !== 'stripe'))
-  const billingStatus = access?.billing_status?.replaceAll('_', ' ') ?? 'Unavailable'
+  const billingStatus = access?.reason === 'awaiting_payment' ? 'Awaiting Payment' :
+    access?.billing_status?.replaceAll('_', ' ') ?? 'Unavailable'
   const canReactivate = access && (['paused', 'suspended', 'cancelled', 'expired'].includes(access.status) ||
     access.agent_status_override === 'paused')
   const active = access?.reason === 'ready'

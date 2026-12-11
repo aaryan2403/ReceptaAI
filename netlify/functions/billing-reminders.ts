@@ -1,3 +1,5 @@
+import { emailInitialCheckout } from '../lib/initialCheckout'
+import { isReceptaPreview } from '../lib/emailEnvironment'
 import { configuredStripeKey } from '../lib/subscriptionConfiguration'
 import { createClient } from '@supabase/supabase-js'
 import Stripe from 'stripe'
@@ -7,6 +9,7 @@ import { deliverBillingNotices, getBillingUsage, queueBillingNotice, queueUsageN
 export const config = { schedule: '0 * * * *' }
 
 export default async () => {
+  if (isReceptaPreview()) return new Response(null, { status: 204 })
   const { SUPABASE_URL, SUPABASE_SECRET_KEY } = process.env
   const stripeSecretKey = configuredStripeKey()
   if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !stripeSecretKey) throw new Error('Billing reminder configuration is missing.')
@@ -17,6 +20,13 @@ export default async () => {
   const horizon = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
   // Pending emails get a retry even if a later subscription query fails.
   await deliverBillingNotices(db)
+  const pending = await db.rpc('recepta_initial_checkout_retries', { p_limit: 3 })
+  if (pending.error) throw pending.error
+  for (const clientId of pending.data ?? []) {
+    if (Date.now() > deadline - 7000) break
+    try { await emailInitialCheckout(db, stripe, clientId, { preview: false }) }
+    catch { console.warn('Automatic initial Checkout retry deferred.') }
+  }
   let offset = 0
   while (Date.now() < deadline) {
     const { data: subscriptions, error } = await db.from('subscriptions').select('*')

@@ -1,3 +1,4 @@
+import { planMonthlyCad } from '../lib/initialCheckout'
 import { startProProvisioning } from '../lib/provisionPro'
 import { configuredRetellKey } from '../lib/emailEnvironment'
 import { loadServiceAccess } from '../lib/serviceAccess'
@@ -361,7 +362,7 @@ export default async (request: Request) => {
   } = await supabaseAdmin
     .from('subscriptions')
     .select(
-      'client_id, status, stripe_subscription_id, current_period_start, current_period_end, pending_configuration, extra_phone_numbers'
+      'client_id, status, onboarding_billing, stripe_subscription_id, current_period_start, current_period_end, pending_configuration, extra_phone_numbers'
     )
     .eq('client_id', clientId)
     .maybeSingle()
@@ -404,7 +405,8 @@ export default async (request: Request) => {
 
   const phoneNumber = phoneNumbers[0] ?? null
 
-  const monthlyPrice =
+  const awaitingPayment = Boolean(existingSubscription?.onboarding_billing && !existingSubscription.stripe_subscription_id)
+  const monthlyPrice = awaitingPayment ? planMonthlyCad(planName) :
     calculateMonthlyPriceCad({
       planName,
       monthlyMinutes,
@@ -436,7 +438,7 @@ export default async (request: Request) => {
   }
   const subscriptionIsActive = hasPaidSubscription(savedSubscription)
   const accessBefore = await loadServiceAccess(supabaseAdmin, clientId)
-  const automaticallyProvision = savedSubscription.plan_name === 'Recepta Pro' &&
+  const automaticallyProvision = !awaitingPayment && savedSubscription.plan_name === 'Recepta Pro' &&
     savedSubscription.status === 'pending' && !savedSubscription.stripe_subscription_id &&
     accessBefore.mode === 'automatic' && !accessBefore.agent_status_override && !['paused', 'testing'].includes(accessBefore.agent_status)
   const existingPro = accessBefore.provisioned_pro && retellAgentId === accessBefore.agent_id
@@ -551,7 +553,7 @@ export default async (request: Request) => {
     const queued = await supabaseAdmin.rpc('recepta_resume_provisioning', { p_client: clientId })
     if (queued.error) return json(503, { error: 'Client saved, but the provisioning job could not be queued.' })
     if (queued.data) await startProProvisioning(request, clientId)
-  } else if (retellAgentId && accessBefore.reason !== 'subscription_cancelled') {
+  } else if (!awaitingPayment && retellAgentId && accessBefore.reason !== 'subscription_cancelled') {
     if (!retellApiKey) return json(500, { error: 'RETELL_API_KEY is missing.' })
     try {
       await syncRetellSubscription({

@@ -34,6 +34,9 @@ const query = (table) => {
     update: (value) => { action = 'update'; values = value; return api },
     upsert: (value) => { action = 'upsert'; values = value; return api },
     eq: (column, value) => { state.filters.push({ table, column, value }); return api },
+    neq: (column, value) => { state.filters.push({ table, column, value }); return api },
+    lt: (column, value) => { state.filters.push({ table, column, value }); return api },
+    or: () => api,
     order: () => api,
     maybeSingle: execute,
     then: (resolve, reject) => execute().then(resolve, reject),
@@ -52,7 +55,7 @@ globalThis.__billingTestDb = {
 globalThis.__billingTestStripe = class {
   webhooks = { constructEvent: () => state.event }
   subscriptions = {
-    retrieve: async () => ({ id: 'sub_test', customer: state.customer ?? 'cus_a', status: state.remoteStatus, cancel_at_period_end: state.cancelAtPeriodEnd ?? false }),
+    retrieve: async () => ({ id: 'sub_test', customer: state.customer ?? 'cus_a', status: state.remoteStatus, latest_invoice: state.latestInvoiceId ?? 'in_test', cancel_at_period_end: state.cancelAtPeriodEnd ?? false }),
     update: async () => ({status: 'active', cancel_at_period_end: true }),
     cancel: async () => ({status: 'canceled'}),
   }
@@ -151,6 +154,8 @@ test('current-format failed invoices freeze access, retain rollover for retry, a
   assert.equal(state.subscription.status, 'past_due')
   assert.equal(state.subscription.rollover_seconds, 24000)
   assert.equal(state.notices[0].kind, 'payment_failed')
+  assert.match(state.notices[0].payload.text, /https:\/\/invoice\.stripe\.test/)
+  assert.ok(state.filters.some(filter => filter.column === 'current_period_start' && filter.value === base.current_period_start))
 })
 
 test('a late failure for an already paid invoice cannot disable service', async () => {
@@ -159,6 +164,16 @@ test('a late failure for an already paid invoice cannot disable service', async 
   assert.equal((await webhook(signedRequest())).status, 200)
   assert.equal(state.updates.length, 0)
   assert.equal(state.subscription.status, 'active')
+})
+
+test('a failure for an older invoice cannot disable the latest billing cycle', async () => {
+  reset()
+  state.event = invoiceEvent('invoice.payment_failed')
+  state.latestInvoiceId = 'in_newer'
+  state.invoiceStatus = 'open'
+  state.remoteStatus = 'past_due'
+  assert.equal((await webhook(signedRequest())).status, 200)
+  assert.equal(state.updates.length, 0)
 })
 
 test('subscription termination clears rollover and pauses service', async () => {

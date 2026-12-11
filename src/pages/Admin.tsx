@@ -37,6 +37,7 @@ type SubscriptionStatus =
 
 type ClientRecord = {
   deletion_pending: boolean
+  service_status: 'ongoing' | 'paused'
   id: string
   company_name: string | null
   contact_email: string | null
@@ -49,6 +50,8 @@ type ClientRecord = {
 type SubscriptionRecord = {
   pending_configuration?: Partial<Pick<SubscriptionRecord, 'plan_name' | 'monthly_price' | 'monthly_minutes' | 'ai_model_id' | 'pii_redaction_enabled' | 'safety_guardrails_enabled' | 'extra_phone_numbers'>> | null
   configuration_revision?: number
+  onboarding_billing?: boolean
+  stripe_subscription_id?: string | null
   client_id: string
   plan_name: string | null
   monthly_price: number | null
@@ -85,6 +88,9 @@ type ClientWithSubscription = ClientRecord & {
   subscription: SubscriptionRecord | null
   agent: AgentRecord | null
 }
+
+const awaitsInitialPayment = (subscription: SubscriptionRecord | null) =>
+  subscription?.onboarding_billing && subscription.status === 'pending' && !subscription.stripe_subscription_id
 
 const calculateTotal = (
   models: AIModel[],
@@ -353,37 +359,13 @@ export default function Admin() {
   const [editError, setEditError] =
     useState('')
 
-  const createMonthlyTotal = useMemo(
-    () =>
-      calculateTotal(
-        models,
-        planName,
-        monthlyMinutes,
-        aiModelId,
-        piiRedaction,
-        safetyGuardrails,
-        Math.max(
-          0,
-          parsePhoneNumberInput(phoneNumber).length +
-            Math.max(0, Math.floor(Number(purchasePhoneNumbers) || 0)) -
-            1
-        )
-      ),
-    [
-      planName,
-      monthlyMinutes,
-      aiModelId,
-      piiRedaction,
-      safetyGuardrails,
-      phoneNumber,
-      purchasePhoneNumbers,
-      models,
-    ]
-  )
+  const createMonthlyTotal = planName === 'Recepta Pro' ? 299 : 199
+  const [resendingPaymentId, setResendingPaymentId] = useState<string | null>(null)
 
   const editMonthlyTotal = useMemo(
-    () =>
-      calculateTotal(
+    () => awaitsInitialPayment(editingClient?.subscription ?? null)
+      ? (editPlanName === 'Recepta Pro' ? 299 : 199)
+      : calculateTotal(
         models,
         editPlanName,
         editMonthlyMinutes,
@@ -610,6 +592,29 @@ export default function Admin() {
     setClients([])
   }
 
+  const handleResendPaymentLink = async (client: ClientWithSubscription) => {
+    setResendingPaymentId(client.id)
+    setActionError('')
+    setActionSuccess('')
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session?.access_token) throw new Error('Admin session expired. Sign in again.')
+      const response = await fetch('/.netlify/functions/resend-payment-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ clientId: client.id }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not resend the payment link.')
+      setActionSuccess(result.sent ? `Payment link emailed to ${client.contact_email}.` : 'Payment email queued for delivery.')
+      await loadData()
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not resend the payment link.')
+    } finally {
+      setResendingPaymentId(null)
+    }
+  }
+
   const handleCreateClient = async (
     event: FormEvent<HTMLFormElement>
   ) => {
@@ -659,10 +664,8 @@ export default function Admin() {
         )
       }
 
-      if (requestedPurchaseCount > 0 && !normalizedRetellId) {
-        throw new Error(
-          'Enter the Retell Agent ID before purchasing phone numbers.'
-        )
+      if (!normalizedRetellId || existingPhoneNumbers.length + requestedPurchaseCount === 0) {
+        throw new Error('Choose a Retell agent and connect or request a phone number before sending a payment link.')
       }
 
       const {
@@ -733,9 +736,11 @@ export default function Admin() {
       }
 
       setCreateSuccess(
-        result.aiConfigurationStatus === 'queued'
-          ? `${companyName.trim()} created. Pro configuration is running automatically. Check progress in Edit Client or Operations.`
-          : `${companyName.trim()} created. Standard service starts after Checkout.`
+        result.paymentLinkStatus === 'sent'
+          ? `${companyName.trim()} created. The payment link was emailed. Service is paused until payment.`
+          : result.paymentLinkStatus === 'queued'
+            ? `${companyName.trim()} created. The payment email is queued. Service is paused until payment.`
+            : `${companyName.trim()} created. Payment link delivery needs a retry. Use Resend Payment Link below.`
       )
 
       setCompanyName('')
@@ -964,9 +969,11 @@ export default function Admin() {
       }
 
       setActionSuccess(
-        result.paymentRequired
-          ? `${editCompanyName.trim()} saved. Activation or billable changes await payment from Billing; existing paid service is preserved.`
-          : `${editCompanyName.trim()} updated.`
+        awaitsInitialPayment(editingClient.subscription)
+          ? `${editCompanyName.trim()} saved. Use Resend Payment Link to email the current Checkout link.`
+          : result.paymentRequired
+            ? `${editCompanyName.trim()} saved. Activation or billable changes await payment from Billing; existing paid service is preserved.`
+            : `${editCompanyName.trim()} updated.`
       )
       setEditingClient(null)
       setEditPassword('')
@@ -1501,7 +1508,7 @@ export default function Admin() {
             <label>
               <span>
                 Retell Agent ID{' '}
-                <small>{planName === 'Recepta Pro' ? '(required for Pro)' : '(optional)'}</small>
+                <small>(required)</small>
               </span>
               <input
                 value={retellAgentId}
@@ -1515,9 +1522,7 @@ export default function Admin() {
                 placeholder="agent_xxxxxxxxx"
               />
               <small id="createRetellHelp">
-                {planName === 'Recepta Pro'
-                  ? 'Select the Retell agent you want Recepta to configure and publish.'
-                  : 'Leave blank to connect Retell later.'}
+                Select the Retell agent Recepta will configure and publish after payment.
               </small>
             </label>
             <AdminRetellAgentPicker agentId={retellAgentId} disabled={creating} onSelect={id => {
@@ -1526,12 +1531,7 @@ export default function Admin() {
             }} />
             {createError && /retell|agent id/i.test(createError) && <div className="adminFormMessage adminFormMessage--error" style={{ gridColumn: '1 / -1' }}>
               <p role="alert" style={{ margin: '0 0 12px' }}><strong>Agent connection needs attention.</strong> {createError}</p>
-              {planName !== 'Recepta Pro' && <button type="button" className="btn btnOutline" disabled={creating} onClick={() => {
-                setRetellAgentId(''); setCreateError('')
-                const hadPurchase = Number(purchasePhoneNumbers) > 0
-                if (hadPurchase) setPurchasePhoneNumbers('0')
-                setCreateSuccess(`Retell connection deferred. You can create the pending client now and assign its agent later.${hadPurchase ? ' New-number quantity was reset to 0.' : ''} Calls remain inactive until setup and payment are complete.`)
-              }}>Connect Retell later</button>}
+
             </div>}
 
             <label style={{ display: 'grid', gridTemplateColumns: '18px 1fr', alignItems: 'center', gap: '8px' }}>
@@ -1618,7 +1618,7 @@ export default function Admin() {
                   color: '#ffcf66',
                 }}
               >
-                {planName === 'Recepta Pro' ? 'Pro setup will provision' : 'Paid Checkout will provision'} {Math.floor(Number(purchasePhoneNumbers) || 0)}
+                After payment, Recepta will provision {Math.floor(Number(purchasePhoneNumbers) || 0)}
                 {' '}number{Math.floor(Number(purchasePhoneNumbers) || 0) === 1 ? '' : 's'} from Retell.
               </p>
             )}
@@ -1675,10 +1675,7 @@ export default function Admin() {
                   }
                 />
                 <span>
-                  PII Redaction — C$0.014 per
-                  selected minute. Automatically
-                  enables every supported PII
-                  category in Retell.
+                  Enable PII Redaction in Retell.
                 </span>
               </label>
 
@@ -1705,10 +1702,7 @@ export default function Admin() {
                   }
                 />
                 <span>
-                  Safety Guardrails — C$0.007
-                  per selected minute. Automatically
-                  enables every supported input and
-                  output guardrail in Retell.
+                  Enable Safety Guardrails in Retell.
                 </span>
               </label>
 
@@ -1718,7 +1712,7 @@ export default function Admin() {
                   fontSize: '1.15rem',
                 }}
               >
-                Proposed monthly billing: C$
+                Monthly subscription: C$
                 {createMonthlyTotal.toFixed(2)}
               </strong>
             </div>
@@ -1734,7 +1728,7 @@ export default function Admin() {
               >
                 {creating
                   ? 'Creating...'
-                  : planName === 'Recepta Pro' ? 'Create Pro Client' : 'Create Pending Client'}
+                  : 'Create Client and Email Payment Link'}
               </button>
             </div>
           </form>
@@ -1870,7 +1864,8 @@ export default function Admin() {
                           {client.contact_email ||
                             'No email'}
                           {client.deletion_pending && <small style={{ display: 'block', color: '#f7c65e' }}>Deletion in progress · refreshes automatically</small>}
-                          {client.subscription?.pending_configuration && <small style={{ display: 'block', color: '#7cf0a2' }}>Configuration awaiting payment</small>}
+                          {client.subscription?.pending_configuration && !awaitsInitialPayment(client.subscription)
+                            && <small style={{ display: 'block', color: '#7cf0a2' }}>Configuration awaiting payment</small>}
                         </div>
                       </div>
                     </div>
@@ -1891,6 +1886,14 @@ export default function Admin() {
                       >
                         Edit Client
                       </button>
+
+                      {awaitsInitialPayment(client.subscription) && (
+                        <button type="button" className="btn btnOutline"
+                          disabled={client.deletion_pending || resendingPaymentId !== null}
+                          onClick={() => void handleResendPaymentLink(client)}>
+                          {resendingPaymentId === client.id ? 'Sending…' : 'Resend Payment Link'}
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -2010,19 +2013,13 @@ export default function Admin() {
                     </div>
 
                     <div>
-                      <small>SUBSCRIPTION STATUS</small>
-                      <div>
-                        {client.subscription?.status ||
-                          'pending'}
-                      </div>
+                      <small>BILLING STATUS</small>
+                      <div>{awaitsInitialPayment(client.subscription) ? 'Awaiting Payment' : client.subscription?.status || 'pending'}</div>
                     </div>
 
                     <div>
-                      <small>AI STATUS</small>
-                      <div>
-                        {client.agent?.status ||
-                          'setup'}
-                      </div>
+                      <small>SERVICE STATUS</small>
+                      <div>{client.service_status === 'ongoing' ? 'ONGOING' : 'PAUSED'}</div>
                     </div>
                   </div>
                 </div>
