@@ -116,7 +116,9 @@ if (force || !existsSync(wav) || (mode === 'per-line' && !existsSync(timingFile)
   const raw = join(outDir, `${s.id}.pcm`); writeFileSync(raw, pcm)
   execFileSync('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', ...pcmIn(raw), '-af', TRIM, wav])
 }
-if (mode === 'dialog') {
+if (mode === 'dialog' && existsSync(timingFile) && !force) {
+  console.log(basename(file), 'cached')
+} else if (mode === 'dialog') {
   const total = dur(wav)
   const t = { id: s.id, duration: total, ...(await llmAlign(total)) }
   writeFileSync(timingFile, JSON.stringify(t, null, 1))
