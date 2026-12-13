@@ -6,7 +6,7 @@ wasn't measured.** Write "unknown" instead.
 ## Scoreboard (month of Dec 14 – Jan 12)
 | Metric | Target | Actual | Source |
 |---|---|---|---|
-| Original assets produced | 100 | 12 static ads + 5 articles + 4 industry pages + 1 press release + videos (15 scenarios × full + 20 s cut = 30 when rendering finishes; check `assets/video/`) = **52 when complete** | this repo |
+| Original assets produced | 100 | 12 static ads + 5 articles + 4 industry pages + 1 press release + 30 videos (15 scenarios × full ~45 s + 20 s cut) = **52** | this repo |
 | Directory / distribution placements live | 50 | **0** (69 prepared; all need owner login) | directories.csv |
 | Social posts published | ~150 (calendar) | **0** (no accounts connected yet) | calendar.csv |
 | Organic impressions (all platforms) | 100,000 | **unknown** (no accounts yet) | platform analytics |
@@ -17,7 +17,7 @@ wasn't measured.** Write "unknown" instead.
 ## Done in session 1
 - **Production machine** (`studio/`): scenario JSON → Gemini TTS two-voice call → frame-accurate captioned 9:16 MP4.
   Free-tier aware (model rotation, about 1 TTS request per video). `produce.sh` does everything.
-- **15 missed-call simulation scenarios → 30 videos** (full ~45 s + 20 s cut via `render.mjs --short`; dramatizations, labelled). If `assets/video/` has fewer than 30 MP4s, run `studio/produce.sh` (audio is cached, so no quota needed): plumbing, HVAC ×2, electrician, dental, auto
+- **15 missed-call simulation scenarios → 30 videos** (full ~45 s + 20 s cut via `render.mjs --short`; dramatizations, labelled). All 30 rendered and spot-checked (frames, caption sync, audio levels): plumbing, HVAC ×2, electrician, dental, auto
   repair, salon, property management, roofing, contractor, restaurant, accounting, pest control, garage doors, cleaning.
 - **15 copy files** with TikTok / Reels / Facebook / Shorts / LinkedIn / Facebook-group variants and UTM links.
 - **12 static feed ads** (6 designs × 4:5 and 1:1).
