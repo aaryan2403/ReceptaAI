@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root { --bg:#0c100e; --g:#00e676; --mute:#a9bcb0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { width:540px; background:var(--bg); font-family:Inter, system-ui, sans-serif; color:#fff; overflow:hidden; }
+  .ad { position:relative; width:540px; overflow:hidden; padding:44px 40px; display:flex; flex-direction:column; }
+  .ad::before { content:''; position:absolute; width:700px; height:700px; left:-260px; top:-300px; background:radial-gradient(circle, rgba(0,230,118,.22), transparent 62%); }
+  .ad::after { content:''; position:absolute; inset:0; background-image:linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px); background-size:30px 30px; pointer-events:none; }
+  .ad > * { position:relative; z-index:1; }
+  .logo { width:190px; flex:none; }
+  .sq h1 { font-size:42px; } .sq p.sub { font-size:16px; margin-top:10px; } .sq .cta { margin-top:16px; } .sq .foot { margin-top:12px; } .sq .mic { width:76px; height:76px; margin-top:14px; } .sq .mic svg { width:32px; } .sq .price { font-size:64px; } .sq .table { margin-top:14px; } .sq .col { padding:12px; font-size:14px; } .sq .col div { margin-bottom:5px; } .sq .notif { margin-top:14px; } .sq .chips span { font-size:14px; padding:6px 11px; } .sq { padding:34px 36px; }
+  .eyebrow { margin-top:auto; font-size:13px; letter-spacing:.18em; font-weight:800; color:var(--g); text-transform:uppercase; }
+  h1 { font-size:50px; line-height:1.02; font-weight:900; letter-spacing:-.03em; margin-top:12px; }
+  h1 em { font-style:normal; color:var(--g); }
+  p.sub { font-size:19px; line-height:1.4; color:#d6e3d9; margin-top:16px; font-weight:500; }
+  .cta { margin-top:26px; display:flex; align-items:center; gap:14px; }
+  .pill { white-space:nowrap; flex:none; background:var(--g); color:#04140b; font-weight:900; font-size:21px; padding:13px 22px; border-radius:999px; }
+  .cta small { color:var(--mute); font-size:14px; line-height:1.3; font-weight:600; }
+  .foot { margin-top:22px; font-size:12px; color:rgba(255,255,255,.5); letter-spacing:.04em; }
+  .table { margin-top:22px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .col { border-radius:18px; padding:16px; font-size:15px; line-height:1.35; font-weight:600; }
+  .col h3 { font-size:13px; letter-spacing:.14em; margin-bottom:10px; }
+  .col.bad { background:rgba(255,107,107,.08); border:1px solid rgba(255,107,107,.35); } .col.bad h3 { color:#ff7b7b; }
+  .col.good { background:rgba(0,230,118,.08); border:1px solid rgba(0,230,118,.4); } .col.good h3 { color:var(--g); }
+  .col div { margin-bottom:8px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; }
+  .chips span { border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.05); padding:8px 13px; border-radius:999px; font-size:15px; font-weight:700; }
+  .mic { flex:none; width:110px; height:110px; border-radius:50%; background:rgba(0,230,118,.12); border:2px solid var(--g); display:grid; place-items:center; margin-top:30px; box-shadow:0 0 0 14px rgba(0,230,118,.06), 0 0 0 28px rgba(0,230,118,.03); }
+  .mic svg { width:46px; fill:var(--g); }
+  .notif { margin-top:24px; background:#f3f6f2; color:#0c100e; border-radius:20px; padding:16px 18px; box-shadow:0 20px 50px rgba(0,0,0,.5); }
+  .notif .h { font-size:12px; color:#5d6e63; font-weight:700; } .notif .t { font-size:18px; font-weight:900; margin:6px 0 8px; }
+  .notif .r { font-size:14px; font-weight:600; color:#26332b; line-height:1.5; }
+  .price { font-size:86px; font-weight:900; letter-spacing:-.04em; line-height:1; margin-top:10px; }
+  .price small { font-size:24px; color:var(--mute); letter-spacing:0; font-weight:700; }
+</style></head><body>
+<div class="ad" id="ad"></div>
+<script>
+const q = new URLSearchParams(location.search)
+const H = +(q.get('h') || 675)
+const LOGO = '<img class="logo" src="../../public/components/logoR.png">'
+const CTA = (note = 'Free live demo · 60 seconds · no signup') => `<div class="cta"><span class="pill">recepta.ca/try-ai</span><small>${note}</small></div>`
+const FOOT = '<div class="foot">AI receptionist for Canadian businesses · Plans from C$199/month (CAD)</div>'
+const ads = {
+  ladder: `${LOGO}<div class="eyebrow">For the trades</div><h1>Your phone rings.<br>You're on a ladder.<br><em>Recepta answers.</em></h1><p class="sub">It picks up with your business info, takes the caller's details, and emails you a summary so you can call back.</p>${CTA()}${FOOT}`,
+  voicemail: `${LOGO}<div class="eyebrow">Voicemail vs. AI receptionist</div><h1>"Please call me back."<br><em>That's not a lead.</em></h1><div class="table"><div class="col bad"><h3>VOICEMAIL</h3><div>Many callers hang up</div><div>No name, no address</div><div>You play phone tag</div></div><div class="col good"><h3>RECEPTA</h3><div>Answers 24/7</div><div>Gets the details you'd ask for</div><div>Emails you a summary</div></div></div>${CTA()}${FOOT}`,
+  talk: `${LOGO}<div class="mic"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></div><div class="eyebrow">Try it yourself</div><h1>Talk to an AI receptionist. <em>Right now.</em></h1><p class="sub">Pick your industry: plumbing, dental, HVAC, auto and more. Speak to it for 60 seconds in your browser.</p>${CTA('Free · no account · works on your phone')}${FOOT}`,
+  summary: `${LOGO}<div class="eyebrow">While you were on the job</div><h1>Every call becomes <em>a clear next step.</em></h1><div class="notif"><div class="h">Recepta · call summary</div><div class="t">New call · Furnace not heating</div><div class="r">Caller: Dana R. · Callback: 905-555-0134<br>Issue: blinking red light, unit ~12 years old<br>Household: young kids at home</div></div><div class="foot" style="margin-top:8px">Example summary · fictional caller</div>${CTA()}`,
+  industries: `${LOGO}<div class="eyebrow">Built for businesses that live on the phone</div><h1>Busy hands. <em>Answered calls.</em></h1><div class="chips"><span>Plumbers</span><span>Electricians</span><span>HVAC</span><span>Roofers</span><span>Contractors</span><span>Dental clinics</span><span>Auto repair</span><span>Salons & spas</span><span>Property managers</span></div>${CTA()}${FOOT}`,
+  canada: `${LOGO}<div class="eyebrow">Built in Toronto 🇨🇦</div><h1>An AI receptionist <em>priced in Canadian dollars.</em></h1><div class="price">C$199<small> /month base fee</small></div><p class="sub">Done-for-you setup. Call minutes and extras are additional; the calculator shows your full monthly total first.</p><div class="cta"><span class="pill">recepta.ca/pricing</span></div>${FOOT}`,
+}
+document.getElementById('ad').innerHTML = ads[q.get('ad') || 'ladder']
+document.getElementById('ad').style.height = H + 'px'
+if (H < 600) document.getElementById('ad').classList.add('sq')
+document.body.style.height = H + 'px'
+</script></body></html>

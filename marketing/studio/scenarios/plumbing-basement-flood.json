@@ -1,0 +1,59 @@
+{
+ "id": "plumbing-basement-flood",
+ "industry": "Plumbing",
+ "business": "Birchview Plumbing",
+ "clock": "11:40 PM",
+ "hook": [
+  "11:40 PM.",
+  "Water in the basement.",
+  "Your phone's on silent."
+ ],
+ "missed": "No answer. They call the next plumber on Google.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, uh, there's water coming up through my basement floor. Is anyone there?"
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks for calling Birchview Plumbing. I can take your details right now and send them to the team. If water is near your electrical panel, please stay clear of it. What's your name and address?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Priya Shah, 42 Elm Crescent in Oakville."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks, Priya. And the best number for a callback?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Four one six, five five five, zero one nine two."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Got it. I've sent this to the team as a basement leak so they can call you back."
+  }
+ ],
+ "summary": {
+  "title": "New call · Basement leak",
+  "fields": [
+   [
+    "Caller",
+    "Priya Shah"
+   ],
+   [
+    "Address",
+    "42 Elm Crescent, Oakville"
+   ],
+   [
+    "Callback",
+    "416-555-0192"
+   ],
+   [
+    "Issue",
+    "Water coming through basement floor"
+   ]
+  ]
+ }
+}

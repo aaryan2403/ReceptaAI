@@ -1,0 +1,60 @@
+{
+ "id": "accountant-tax-season",
+ "industry": "Accounting",
+ "business": "Westbrook Tax & Bookkeeping",
+ "clock": "April 28 · 4:55 PM",
+ "hook": [
+  "April 28th.",
+  "Three days to the tax deadline.",
+  "Your phone hasn't stopped since March."
+ ],
+ "missed": "Busy signal. Again. They try the next accountant.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, I'm self-employed and I haven't filed yet. Can you still help me before the deadline?"
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks for calling Westbrook Tax and Bookkeeping. I can take your details for the team. Is this a personal return with self-employment income?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Yes, I'm a freelance designer. I have my receipts in a spreadsheet."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "That's helpful. What's your name and the best number for a callback?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Nadia Rahman, four one six, five five five, zero one eight four."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks, Nadia. I've sent your request to the team, and they'll call you back about next steps."
+  }
+ ],
+ "summary": {
+  "title": "New client · Self-employed return",
+  "fields": [
+   [
+    "Client",
+    "Nadia Rahman"
+   ],
+   [
+    "Callback",
+    "416-555-0184"
+   ],
+   [
+    "Type",
+    "Personal + self-employment"
+   ],
+   [
+    "Records",
+    "Receipts in spreadsheet"
+   ]
+  ]
+ },
+ "speed": 1.2
+}

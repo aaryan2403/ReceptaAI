@@ -1,0 +1,59 @@
+{
+ "id": "property-manager-weekend-leak",
+ "industry": "Property management",
+ "business": "Harbourline Property Management",
+ "clock": "Sat 10:12 PM",
+ "hook": [
+  "Saturday night.",
+  "Unit 4B has a leak.",
+  "You manage 60 units."
+ ],
+ "missed": "Missed call. The tenant posts about it in the building group chat.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, I'm in unit 4B at 220 King. Water's dripping from the bathroom ceiling."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks for calling Harbourline Property Management. I'm sorry about that. Is the water near any lights or outlets?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "No, it's just dripping into the bathtub area. Pretty steady though."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Okay. Please put a bucket under it if you can. What's your name and best number?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Jordan Lee, two eight nine, five five five, zero one three three."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks, Jordan. I've sent this maintenance request to the team for 4B, 220 King."
+  }
+ ],
+ "summary": {
+  "title": "Maintenance request · Leak",
+  "fields": [
+   [
+    "Tenant",
+    "Jordan Lee, Unit 4B"
+   ],
+   [
+    "Building",
+    "220 King"
+   ],
+   [
+    "Issue",
+    "Steady drip, bathroom ceiling"
+   ],
+   [
+    "Electrical risk",
+    "None reported"
+   ]
+  ]
+ }
+}

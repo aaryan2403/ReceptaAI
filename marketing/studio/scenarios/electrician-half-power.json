@@ -1,0 +1,59 @@
+{
+ "id": "electrician-half-power",
+ "industry": "Electrical",
+ "business": "Brightwire Electric",
+ "clock": "7:52 PM",
+ "hook": [
+  "Half the house just went dark.",
+  "They need an electrician.",
+  "You're at your kid's hockey game."
+ ],
+ "missed": "Missed call. Nobody leaves a voicemail anymore.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, half our outlets stopped working and the breaker won't reset."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks for calling Brightwire Electric. Do you notice any burning smell, heat or sparking near the panel?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "No, nothing like that. Just no power in the kitchen and living room."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Okay. Please don't keep resetting that breaker. Can I get your name and the address?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Marc Tremblay, 15 Ridgeway Drive, Barrie."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thank you, Marc. I've sent this to the team with your details so they can call you back."
+  }
+ ],
+ "summary": {
+  "title": "New call · Partial power loss",
+  "fields": [
+   [
+    "Caller",
+    "Marc Tremblay"
+   ],
+   [
+    "Address",
+    "15 Ridgeway Dr, Barrie"
+   ],
+   [
+    "Issue",
+    "Breaker won't reset, kitchen + living room"
+   ],
+   [
+    "Burning smell",
+    "None reported"
+   ]
+  ]
+ }
+}

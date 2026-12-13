@@ -1,0 +1,60 @@
+{
+ "id": "restaurant-friday-rush",
+ "industry": "Restaurant",
+ "business": "Copper Kettle Bistro",
+ "clock": "Fri 7:20 PM",
+ "hook": [
+  "Friday, 7:20 PM.",
+  "Every table is full.",
+  "And someone wants to book a party of 12."
+ ],
+ "missed": "Nobody can grab the phone. They book somewhere else.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, I'm hoping to book a table for twelve next Saturday for a birthday."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Happy early birthday! Thanks for calling Copper Kettle Bistro. For groups of twelve, I'll take the details and the restaurant will confirm. What time were you thinking?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Around seven, if possible. One person is gluten free."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Noted, seven o'clock with one gluten-free guest. What name and number should the team use?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Alex Morgan, six four seven, five five five, zero one two one."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks, Alex. I've sent your group request to the team, and they'll call you to confirm."
+  }
+ ],
+ "summary": {
+  "title": "Reservation request · Party of 12",
+  "fields": [
+   [
+    "Guest",
+    "Alex Morgan"
+   ],
+   [
+    "When",
+    "Next Saturday, ~7:00 PM"
+   ],
+   [
+    "Group",
+    "12 (birthday)"
+   ],
+   [
+    "Dietary",
+    "1 gluten-free"
+   ]
+  ]
+ },
+ "speed": 1.22
+}

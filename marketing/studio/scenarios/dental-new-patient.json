@@ -1,0 +1,59 @@
+{
+ "id": "dental-new-patient",
+ "industry": "Dental",
+ "business": "Lakeshore Family Dental",
+ "clock": "12:20 PM",
+ "hook": [
+  "Front desk: two patients checking in.",
+  "One on hold.",
+  "And the phone rings again."
+ ],
+ "missed": "Ring... ring... A new patient gives up.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, I'm new to the area and looking for a dentist. Are you taking new patients?"
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Welcome! This is Lakeshore Family Dental. Yes, we're welcoming new patients. Is this for a checkup and cleaning?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Yeah, checkup and cleaning. Ideally a weekday morning."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Great. Can I get your full name and the best number to reach you?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Emily Chen, six four seven, five five five, zero one four eight."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks, Emily. I've noted a new patient cleaning, weekday mornings. The office will call to confirm a time."
+  }
+ ],
+ "summary": {
+  "title": "Appointment request · New patient",
+  "fields": [
+   [
+    "Patient",
+    "Emily Chen"
+   ],
+   [
+    "Phone",
+    "647-555-0148"
+   ],
+   [
+    "Visit",
+    "Checkup + cleaning"
+   ],
+   [
+    "Preferred",
+    "Weekday mornings"
+   ]
+  ]
+ }
+}

@@ -1,0 +1,70 @@
+priority,name,category,url,cost_note,needs,why,status,listing_url,date,notes
+1,Google Business Profile,Local search,https://business.google.com,Free,Google account + verification (video or postcard),Shows in Google Maps/Search for "AI receptionist Toronto"; posts + photos + videos free,todo,,,"Service-area business; hide address. Category: Telephone answering service. Post a video weekly."
+1,Bing Places for Business,Local search,https://www.bingplaces.com,Free,Microsoft or Google login (can import from GBP),Bing/Copilot/DuckDuckGo local results,todo,,,Import from Google Business Profile once verified
+1,Apple Business Connect,Local search,https://businessconnect.apple.com,Free,Apple ID,Apple Maps/Siri,todo,,,
+1,Google Search Console,Search,https://search.google.com/search-console,Free,Google account + DNS/Netlify env var,Indexing of 30 SEO pages; see SEO_SETUP.md §5,verify-status,,,Owner may already have done this
+1,Bing Webmaster Tools,Search,https://www.bing.com/webmasters,Free,Microsoft/Google login,Bing + ChatGPT search grounding; IndexNow already wired,verify-status,,,
+1,Product Hunt,Launch,https://www.producthunt.com,Free,Personal account (maker),Large one-day spike + permanent backlink,todo,,,"Launch Tue-Thu 12:01am PT. Kit: listing-kit.md"
+1,Hacker News (Show HN),Launch,https://news.ycombinator.com/showhn.html,Free,HN account,Tech audience; demo needs no signup so it qualifies,todo,,,"One post only. Reply to every comment. Demo cap may be hit."
+1,G2,SaaS directory,https://sell.g2.com/create-a-profile,Free basic profile,Work email,Buyers compare software here; free listing,todo,,,No reviews until real customers
+1,Capterra / GetApp / Software Advice (Gartner),SaaS directory,https://digitalmarkets.gartner.com/,Free basic listing (PPC optional; do not enable),Work email,One listing → 3 directories,todo,,,Decline paid PPC
+1,LinkedIn Company Page,Social,https://www.linkedin.com/company/setup/new/,Free,Founder's LinkedIn,B2B reach; founder reposts,todo,,,
+1,Alignable,Small-business network,https://www.alignable.com,Free tier,Business account,Largest SMB owner network in North America; strong in Canadian towns,todo,,,"Join local Toronto/GTA communities; answer Q&A, don't spam"
+1,Yelp for Business (Canada),Local,https://biz.yelp.ca,Free,Business account,Local discovery,todo,,,Decline paid ads
+1,Yellow Pages Canada (YP.ca / Canada411),Local,https://www.yellowpages.ca,Free basic listing,Business account,Canadian local search + citations,todo,,,
+2,SaaSHub,SaaS directory,https://www.saashub.com/services/submit,Free,Account,Alternatives pages (vs Smith.ai/Ruby/Rosie),todo,,,
+2,AlternativeTo,SaaS directory,https://alternativeto.net/manage-item/,Free,Account,"Listed as alternative to Ruby, Smith.ai, Rosie, Goodcall",todo,,,
+2,SourceForge / Slashdot,SaaS directory,https://sourceforge.net/software/vendors/,Free basic,Vendor account,Large software directory,todo,,,
+2,TrustRadius,SaaS directory,https://www.trustradius.com/vendors,Free vendor profile,Work email,B2B buyers,todo,,,
+2,Crunchbase,Startup database,https://www.crunchbase.com/add-new,Free,Account,Credibility + journalist lookup,todo,,,
+2,BetaList,Launch,https://betalist.com/submit,Free (slow queue),Account,Early adopters,todo,,,Free queue can be weeks; don't pay to expedite
+2,Indie Hackers,Community,https://www.indiehackers.com/products,Free,Account,Founder community; build-in-public posts,todo,,,
+2,Startup Canada,Canadian community,https://www.startupcanada.ca,Free membership tier,Account,Canadian founder network + events,todo,,,
+2,Futurpreneur Canada,Canadian community,https://www.futurepreneur.ca,Free resources,Account,Young Canadian founders; mentorship network,todo,,,"Mentorship is free; loan program optional (not marketing)"
+2,Ontario Small Business Enterprise Centres,Canadian community,https://www.ontario.ca/page/small-business-enterprise-centres,Free,Contact local centre,Workshops reach many new local owners; offer a free talk on missed calls,todo,,,Pitch a free educational session (no hard sell)
+2,Toronto Public Library Business Resources/Events,Canadian community,https://www.torontopubliclibrary.ca/business/,Free,Email,Free talk slot reaches local owners,todo,,,
+2,Nextdoor Business Page,Local,https://business.nextdoor.com,Free page,Account,Local neighbourhood owners,todo,,,
+2,Hotfrog Canada,Local citation,https://www.hotfrog.ca,Free,Account,Citation/backlink,todo,,,
+2,Cylex Canada,Local citation,https://www.cylex-canada.ca,Free,Account,Citation,todo,,,
+2,n49,Local citation,https://www.n49.com,Free,Account,Canadian business directory,todo,,,
+2,Brownbook,Local citation,https://www.brownbook.net,Free,Account,Citation,todo,,,
+2,Foursquare for Business,Local data,https://foursquare.com/business/,Free,Account,Feeds many map apps,todo,,,
+2,Trustpilot business profile,Reviews,https://business.trustpilot.com/signup,Free,Work email,Later: invite REAL customers only,todo,,,Never solicit fake reviews
+2,PRLog,Press release,https://www.prlog.org,Free,Account,Free press release distribution + backlinks,todo,,,"Release: 'Toronto startup launches free AI receptionist demo for Canadian small businesses'"
+2,Source of Sources (SOS),Earned media,https://www.sourceofsources.com,Free,Email signup,Journalist requests → quotes in articles,todo,,,Answer small-business/AI queries as founder
+2,Qwoted,Earned media,https://www.qwoted.com,Free tier,Account,Journalist requests,todo,,,
+2,Featured.com,Earned media,https://featured.com,Free tier,Account,Expert quotes published on business sites,todo,,,
+2,Help a B2B Writer,Earned media,https://helpab2bwriter.com,Free,Account,B2B content quotes + backlinks,todo,,,
+2,PodMatch,Podcasts,https://podmatch.com,Free tier,Account,Guest spots on small-business podcasts,todo,,,
+2,Medium,Content,https://medium.com,Free,Account,Republish blog articles with canonical link to recepta.ca,todo,,,Use Import Story so canonical is set
+2,Quora,Q&A,https://www.quora.com,Free,Account,"Answer 'best answering service for small business', 'AI receptionist' questions",todo,,,Disclose you're the founder in every answer
+2,YouTube channel,Social,https://studio.youtube.com,Free,Google account,Shorts + search; 2nd-largest search engine,todo,,,
+2,TikTok business account,Social,https://www.tiktok.com/business,Free,Account,Reels of missed-call simulations,todo,,,
+2,Instagram professional account,Social,https://www.instagram.com,Free,Account (link to FB page),Reels,todo,,,
+2,Facebook Page,Social,https://www.facebook.com/pages/create,Free,Personal FB account,Reels + group participation as Page,todo,,,
+3,Kijiji (Services > Business services),Classifieds,https://www.kijiji.ca,Free basic ad (paid upgrades optional),Account,Canada's largest classifieds; owners search for services,todo,,,"Check posting rules; 1 ad per relevant city, no duplicates"
+3,Craigslist Toronto (services),Classifieds,https://toronto.craigslist.org,Free in most Canadian service categories,Account + phone verify,Local,todo,,,"Pick 'small biz ads' only if free in that city; no duplicate posting"
+3,Locanto Canada,Classifieds,https://www.locanto.ca,Free,Account,Classifieds,todo,,,
+3,SaaSworthy,SaaS directory,https://www.saasworthy.com/list-your-product,Free,Account,SaaS comparisons,todo,,,
+3,Software Suggest,SaaS directory,https://www.softwaresuggest.com/vendors,Free basic,Account,Software comparisons,todo,,,
+3,GoodFirms (software),SaaS directory,https://www.goodfirms.co/get-listed,Free basic,Account,Software listings,todo,,,
+3,Crozdesk,SaaS directory,https://vendor.crozdesk.com,Free basic,Account,SaaS discovery,todo,,,
+3,F6S,Startup database,https://www.f6s.com,Free,Account,Startup profile + programs,todo,,,
+3,Launching Next,Launch,https://www.launchingnext.com/submit/,Free,Form,Startup listing,todo,,,
+3,Microlaunch,Launch,https://microlaunch.net,Free,Account,Launch platform,todo,,,
+3,Uneed,Launch,https://www.uneed.best,Free queue,Account,Launch platform,todo,,,
+3,Fazier,Launch,https://fazier.com,Free tier,Account,Launch platform,todo,,,
+3,Peerlist Launchpad,Launch,https://peerlist.io/launchpad,Free,Account,Launch platform,todo,,,
+3,TinyLaunch,Launch,https://www.tinylaunch.com,Free tier,Account,Launch platform,todo,,,
+3,There's An AI For That,AI directory,https://theresanaiforthat.com/submit/,Verify (often paid),Account,Largest AI directory,check-price,,,Skip if paid
+3,Futurepedia,AI directory,https://www.futurepedia.io/submit-tool,Verify (often paid),Account,Large AI directory,check-price,,,Skip if paid
+3,FutureTools,AI directory,https://www.futuretools.io/submit-a-tool,Free form (curated),Form,Curated AI tools,todo,,,
+3,TopAI.tools,AI directory,https://topai.tools/submit,Verify free tier,Account,AI directory,check-price,,,
+3,Toolify,AI directory,https://www.toolify.ai/submit,Verify,Account,AI directory,check-price,,,
+3,Easy With AI,AI directory,https://easywithai.com/submit-tool/,Verify,Form,AI directory,check-price,,,
+3,AI Tools Directory (aitoolsdirectory.com),AI directory,https://aitoolsdirectory.com,Verify,Form,AI directory,check-price,,,
+3,Insidr.ai,AI directory,https://www.insidr.ai/submit-tools/,Verify,Form,AI directory,check-price,,,
+3,Dang.ai,AI directory,https://dang.ai/submit,Verify (free w/ backlink option),Form,AI directory,check-price,,,
+3,AIcyclopedia,AI directory,https://www.aicyclopedia.com,Verify,Form,AI directory,check-price,,,
+3,Pinterest business,Social,https://business.pinterest.com,Free,Account,Video pins rank in Google Images,todo,,,Lower priority for B2B
+3,Threads / Bluesky / X,Social,,Free,Accounts,Cross-post videos for incremental reach,todo,,,

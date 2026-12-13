@@ -1,0 +1,60 @@
+{
+ "id": "garage-door-stuck",
+ "industry": "Garage doors",
+ "business": "Liftright Garage Doors",
+ "clock": "7:05 AM",
+ "hook": [
+  "7:05 AM.",
+  "Garage door won't open.",
+  "The car's inside. Work starts at eight."
+ ],
+ "missed": "Voicemail. They're already dialing the next company.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, my garage door won't open and my car's stuck inside. I need to get to work."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Oh no, thanks for calling Liftright Garage Doors. Did you hear a loud bang, or does the opener just hum?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "There was a loud bang last night, actually."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "That can mean a broken spring, so please don't try to lift the door yourself. What's your address and number?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "310 Maple Avenue, Ajax. Two eight nine, five five five, zero one five six."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks. I've sent this to the team as a possible broken spring so they can call you back."
+  }
+ ],
+ "summary": {
+  "title": "New call · Door won't open",
+  "fields": [
+   [
+    "Address",
+    "310 Maple Ave, Ajax"
+   ],
+   [
+    "Callback",
+    "289-555-0156"
+   ],
+   [
+    "Symptom",
+    "Loud bang last night"
+   ],
+   [
+    "Possible cause",
+    "Broken spring"
+   ]
+  ]
+ },
+ "speed": 1.22
+}

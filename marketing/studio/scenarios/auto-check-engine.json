@@ -1,0 +1,59 @@
+{
+ "id": "auto-check-engine",
+ "industry": "Auto repair",
+ "business": "Ridgeback Auto Service",
+ "clock": "2:05 PM",
+ "hook": [
+  "You're under a car.",
+  "Hands covered in grease.",
+  "Your phone won't stop buzzing."
+ ],
+ "missed": "Missed. Again. That was a brake job.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hey, my check engine light came on and the car's shaking a bit when I idle."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks for calling Ridgeback Auto Service. What's the year, make and model?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "2017 Honda Civic. About a hundred and forty thousand kilometres."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Got it. Is the light flashing, or solid?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "It's solid. When could someone look at it?"
+  },
+  {
+   "speaker": "Recepta",
+   "text": "I've noted a diagnostic request for your Civic. The shop will call you back to confirm a time."
+  }
+ ],
+ "summary": {
+  "title": "Appointment request · Diagnostic",
+  "fields": [
+   [
+    "Vehicle",
+    "2017 Honda Civic, ~140,000 km"
+   ],
+   [
+    "Symptom",
+    "Solid check engine light, rough idle"
+   ],
+   [
+    "Request",
+    "Diagnostic"
+   ],
+   [
+    "Next step",
+    "Shop confirms time"
+   ]
+  ]
+ }
+}

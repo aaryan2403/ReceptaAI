@@ -1,0 +1,60 @@
+{
+ "id": "cleaning-move-out-quote",
+ "industry": "Cleaning",
+ "business": "Brightnest Cleaning Co.",
+ "clock": "9:40 PM",
+ "hook": [
+  "9:40 PM.",
+  "Someone's moving out Friday.",
+  "They need a cleaning quote tonight."
+ ],
+ "missed": "Missed. They fill out three other quote forms instead.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, I'm moving out on Friday and need a move-out clean. Can I get a quote?"
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks for calling Brightnest Cleaning. Happy to take the details for a quote. Is it an apartment or a house, and how many bedrooms?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Two-bedroom condo. Pretty standard, but the oven needs some love."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Got it, a two-bedroom condo with an oven clean. What's the address and your best number?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "1200 Bay Street, unit 910. Four three seven, five five five, zero one nine nine."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks. I've sent your move-out cleaning request to the team, and they'll follow up with a quote."
+  }
+ ],
+ "summary": {
+  "title": "Quote request · Move-out clean",
+  "fields": [
+   [
+    "Property",
+    "2-bed condo, 1200 Bay St #910"
+   ],
+   [
+    "Date",
+    "Friday"
+   ],
+   [
+    "Extras",
+    "Oven clean"
+   ],
+   [
+    "Callback",
+    "437-555-0199"
+   ]
+  ]
+ },
+ "speed": 1.22
+}

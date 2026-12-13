@@ -1,0 +1,59 @@
+{
+ "id": "roofing-after-storm",
+ "industry": "Roofing",
+ "business": "Summit Ridge Roofing",
+ "clock": "Monday 7:01 AM",
+ "hook": [
+  "The windstorm passed.",
+  "Now everyone needs a roofer.",
+  "And they all call at once."
+ ],
+ "missed": "Line busy. They call the next roofer on the list.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, the wind last night tore some shingles off my roof. Can someone come look?"
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks for calling Summit Ridge Roofing. I'm sorry to hear that. Is any water coming inside?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "A little stain on the bedroom ceiling, but not dripping."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks. What's the property address, and the best number to reach you?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "88 Cedar Lane in Guelph. Five one nine, five five five, zero one six one."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Got it. I've sent your storm damage inspection request to the team so they can call you back."
+  }
+ ],
+ "summary": {
+  "title": "New call · Storm damage",
+  "fields": [
+   [
+    "Address",
+    "88 Cedar Ln, Guelph"
+   ],
+   [
+    "Callback",
+    "519-555-0161"
+   ],
+   [
+    "Damage",
+    "Missing shingles"
+   ],
+   [
+    "Interior",
+    "Ceiling stain, not dripping"
+   ]
+  ]
+ }
+}

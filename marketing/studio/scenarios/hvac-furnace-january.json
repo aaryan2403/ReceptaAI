@@ -1,0 +1,59 @@
+{
+ "id": "hvac-furnace-january",
+ "industry": "HVAC",
+ "business": "Northgate Heating & Cooling",
+ "clock": "6:15 AM",
+ "hook": [
+  "-24°C outside.",
+  "The furnace just quit.",
+  "You're on another job."
+ ],
+ "missed": "Straight to voicemail. They hang up and call someone else.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, our furnace stopped working overnight and it's freezing in here."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "I'm sorry, that's no fun in January. This is Northgate Heating and Cooling. Is anyone in the home unwell from the cold or smelling gas?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "No, no gas smell. Just really cold. We've got two kids."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Understood. What's the furnace doing? Any error light, or is it completely off?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "There's a blinking red light, and it's about twelve years old."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks. I've passed your details to the team as no-heat with young kids at home, so they can call you back."
+  }
+ ],
+ "summary": {
+  "title": "New call · No heat",
+  "fields": [
+   [
+    "Issue",
+    "Furnace off, blinking red light"
+   ],
+   [
+    "Unit age",
+    "~12 years"
+   ],
+   [
+    "Household",
+    "2 young children"
+   ],
+   [
+    "Gas smell",
+    "No"
+   ]
+  ]
+ }
+}

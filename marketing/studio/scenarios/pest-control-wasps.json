@@ -1,0 +1,60 @@
+{
+ "id": "pest-control-wasps",
+ "industry": "Pest control",
+ "business": "Greenfield Pest Control",
+ "clock": "Sat 9:30 AM",
+ "hook": [
+  "Saturday morning.",
+  "There's a wasp nest by the front door.",
+  "And your tech is on a job."
+ ],
+ "missed": "No answer. They try the next company on Google.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, there's a big wasp nest right above our front door. Can someone come out?"
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks for calling Greenfield Pest Control. Is anyone in the home allergic to stings?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "My son is, actually. That's why we're worried."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Understood, I'll note that. Please keep everyone away from the nest. What's your address and best number?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "27 Willow Court in Markham. Nine zero five, five five five, zero one four two."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thank you. I've sent your request to the team, noting the allergy, so they can call you back."
+  }
+ ],
+ "summary": {
+  "title": "New call · Wasp nest",
+  "fields": [
+   [
+    "Address",
+    "27 Willow Ct, Markham"
+   ],
+   [
+    "Callback",
+    "905-555-0142"
+   ],
+   [
+    "Location",
+    "Above front door"
+   ],
+   [
+    "Note",
+    "Child allergic to stings"
+   ]
+  ]
+ },
+ "speed": 1.22
+}

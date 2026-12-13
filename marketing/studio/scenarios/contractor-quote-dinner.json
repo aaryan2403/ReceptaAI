@@ -1,0 +1,59 @@
+{
+ "id": "contractor-quote-dinner",
+ "industry": "General contracting",
+ "business": "Fieldstone Renovations",
+ "clock": "6:45 PM",
+ "hook": [
+  "Dinner with the family.",
+  "Phone buzzes on the table.",
+  "It's a $40K kitchen reno."
+ ],
+ "missed": "You let it ring. They call the next contractor.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, we're looking to redo our kitchen and wanted to get a quote."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks for calling Fieldstone Renovations! I can take a few details for the estimator. Roughly how big is the kitchen?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Maybe twelve by fourteen. New cabinets, counters, and flooring."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Great. When were you hoping to start, and what's the best number?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Sometime in spring. Nine zero five, five five five, zero one one five."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thank you. I've sent your kitchen renovation request to the team so they can follow up about a quote."
+  }
+ ],
+ "summary": {
+  "title": "New lead · Kitchen renovation",
+  "fields": [
+   [
+    "Scope",
+    "Cabinets, counters, flooring"
+   ],
+   [
+    "Size",
+    "~12' × 14'"
+   ],
+   [
+    "Timeline",
+    "Spring"
+   ],
+   [
+    "Callback",
+    "905-555-0115"
+   ]
+  ]
+ }
+}

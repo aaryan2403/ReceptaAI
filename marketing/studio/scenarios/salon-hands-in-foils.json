@@ -1,0 +1,59 @@
+{
+ "id": "salon-hands-in-foils",
+ "industry": "Salon",
+ "business": "Juniper Hair Studio",
+ "clock": "3:30 PM",
+ "hook": [
+  "Both hands in foils.",
+  "Client in the chair.",
+  "Phone ringing on the counter."
+ ],
+ "missed": "Can't answer. She books somewhere else on Instagram.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi! I'd love to book a balayage, maybe next Saturday?"
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Hi, thanks for calling Juniper Hair Studio! A balayage sounds lovely. Have you visited us before?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "No, first time. A friend recommended you."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Amazing. Can I get your name and number, and is Saturday morning or afternoon better?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "Sofia, four three seven, five five five, zero one seven seven. Morning works."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Perfect, Sofia. I've sent your request for a Saturday morning balayage. The studio will confirm your time."
+  }
+ ],
+ "summary": {
+  "title": "Appointment request · New client",
+  "fields": [
+   [
+    "Client",
+    "Sofia"
+   ],
+   [
+    "Phone",
+    "437-555-0177"
+   ],
+   [
+    "Service",
+    "Balayage"
+   ],
+   [
+    "Preferred",
+    "Saturday morning"
+   ]
+  ]
+ }
+}

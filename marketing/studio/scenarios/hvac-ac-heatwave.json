@@ -1,0 +1,60 @@
+{
+ "id": "hvac-ac-heatwave",
+ "industry": "HVAC",
+ "business": "Northgate Heating & Cooling",
+ "clock": "July · 34°C",
+ "hook": [
+  "July. 34 degrees.",
+  "Everyone's AC breaks the same week.",
+  "Your phone hasn't stopped ringing."
+ ],
+ "missed": "Line busy. They call the next HVAC company.",
+ "dialog": [
+  {
+   "speaker": "Caller",
+   "text": "Hi, our air conditioner is running but it's blowing warm air."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks for calling Northgate Heating and Cooling. Is the outdoor unit running, and do you see any ice on the lines?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "The outside fan is spinning, but there's some ice on the copper pipe."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Thanks, that's useful. It's best to switch the AC off for now. What's your address and number?"
+  },
+  {
+   "speaker": "Caller",
+   "text": "55 Lakeview Road, Whitby. Nine zero five, five five five, zero one seven three."
+  },
+  {
+   "speaker": "Recepta",
+   "text": "Got it. I've sent your AC service request to the team, and they'll call you back."
+  }
+ ],
+ "summary": {
+  "title": "New call · AC blowing warm",
+  "fields": [
+   [
+    "Address",
+    "55 Lakeview Rd, Whitby"
+   ],
+   [
+    "Callback",
+    "905-555-0173"
+   ],
+   [
+    "Symptom",
+    "Warm air, ice on line"
+   ],
+   [
+    "Advised",
+    "AC switched off"
+   ]
+  ]
+ },
+ "speed": 1.1
+}
