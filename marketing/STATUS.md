@@ -17,7 +17,7 @@ wasn't measured.** Write "unknown" instead.
 ## Done in session 1
 - **Production machine** (`studio/`): scenario JSON → Gemini TTS two-voice call → frame-accurate captioned 9:16 MP4.
   Free-tier aware (model rotation, about 1 TTS request per video). `produce.sh` does everything.
-- **15 missed-call simulation scenarios → 30 videos** (full ~45 s + 20 s cut via `render.mjs --short`; dramatizations, labelled). All 30 rendered and spot-checked (frames, caption sync, audio levels): plumbing, HVAC ×2, electrician, dental, auto
+- **15 missed-call simulation scenarios → 30 videos** (full ~45 s + 20 s cut via `render.mjs --short`; dramatizations, labelled). All 30 rendered; 4 spot-checked (frames, caption sync, audio levels: auto repair, plumbing, salon 20 s cut, cleaning). Watch the rest once before posting: plumbing, HVAC ×2, electrician, dental, auto
   repair, salon, property management, roofing, contractor, restaurant, accounting, pest control, garage doors, cleaning.
 - **15 copy files** with TikTok / Reels / Facebook / Shorts / LinkedIn / Facebook-group variants and UTM links.
 - **12 static feed ads** (6 designs × 4:5 and 1:1).
