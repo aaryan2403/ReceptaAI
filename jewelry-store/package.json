@@ -1,0 +1,9 @@
+{
+  "name": "maison-aurelle-jewelry",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Front-end jewelry storefront demo. No dependencies.",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

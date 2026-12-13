@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maison Aurelle — Fine Jewelry</title>
+  <meta name="description" content="Maison Aurelle: hand-finished fine jewelry in gold, silver and precious stones." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="announce">Complimentary engraving &amp; insured shipping on every order</div>
+
+  <header class="nav" id="nav">
+    <button class="nav__menu" aria-label="Open menu" id="menuBtn"><span></span><span></span></button>
+    <nav class="nav__links" id="navLinks">
+      <a href="#collections">Collections</a>
+      <a href="#shop">Shop</a>
+      <a href="#atelier">Atelier</a>
+      <a href="#journal">Journal</a>
+    </nav>
+    <a href="#top" class="nav__logo">Maison <em>Aurelle</em></a>
+    <div class="nav__actions">
+      <button class="icon-btn" id="wishBtn" aria-label="Wishlist">
+        <svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.8 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.3 0 5.5 3.1 4.3 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>
+        <span class="badge" id="wishCount">0</span>
+      </button>
+      <button class="icon-btn" id="cartBtn" aria-label="Shopping bag">
+        <svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8L5 8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>
+        <span class="badge" id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero__text">
+        <p class="eyebrow reveal">The Winter Edit · 2026</p>
+        <h1 class="reveal">Light, held<br /><em>in gold.</em></h1>
+        <p class="hero__lede reveal">Heirloom pieces cast in recycled 18k gold and set by hand with ethically sourced stones in our Paris atelier.</p>
+        <div class="hero__cta reveal">
+          <a href="#shop" class="btn btn--dark">Shop the collection</a>
+          <a href="#atelier" class="btn btn--link">Our craft <span>→</span></a>
+        </div>
+      </div>
+      <div class="hero__art reveal">
+        <div class="hero__arch">
+          <div class="hero__glow"></div>
+          <div id="heroPiece" class="hero__piece"></div>
+        </div>
+        <div class="hero__tag">
+          <span>Featured</span>
+          <strong>Solenne Halo Ring</strong>
+          <em>$2,450</em>
+        </div>
+      </div>
+    </section>
+
+    <!-- MARQUEE -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee__track">
+        <span>Recycled 18k gold</span><i>✦</i><span>Conflict-free diamonds</span><i>✦</i><span>Lifetime care</span><i>✦</i><span>Hand-set in Paris</span><i>✦</i><span>30-day returns</span><i>✦</i>
+        <span>Recycled 18k gold</span><i>✦</i><span>Conflict-free diamonds</span><i>✦</i><span>Lifetime care</span><i>✦</i><span>Hand-set in Paris</span><i>✦</i><span>30-day returns</span><i>✦</i>
+      </div>
+    </div>
+
+    <!-- COLLECTIONS -->
+    <section class="section" id="collections">
+      <div class="section__head">
+        <p class="eyebrow">Collections</p>
+        <h2>Shop by <em>category</em></h2>
+      </div>
+      <div class="cats" id="cats"></div>
+    </section>
+
+    <!-- SHOP / CATALOG -->
+    <section class="section section--tint" id="shop">
+      <div class="section__head section__head--row">
+        <div>
+          <p class="eyebrow">The Catalog</p>
+          <h2>Pieces to <em>keep forever</em></h2>
+        </div>
+        <div class="controls">
+          <div class="chips" id="filters" role="tablist"></div>
+          <div class="controls__right">
+            <label class="search">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>
+              <input id="search" type="search" placeholder="Search pieces" />
+            </label>
+            <select id="sort" aria-label="Sort products">
+              <option value="featured">Featured</option>
+              <option value="price-asc">Price: low to high</option>
+              <option value="price-desc">Price: high to low</option>
+              <option value="name">Name A–Z</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="grid" id="grid"></div>
+      <p class="empty" id="empty" hidden>No pieces match your search.</p>
+    </section>
+
+    <!-- ATELIER STORY -->
+    <section class="story" id="atelier">
+      <div class="story__art">
+        <div class="story__frame"><div id="storyPiece"></div></div>
+      </div>
+      <div class="story__text">
+        <p class="eyebrow">The Atelier</p>
+        <h2>Made slowly,<br /><em>by hand.</em></h2>
+        <p>Every Maison Aurelle piece passes through the hands of six artisans: modeller, caster, polisher, setter, engraver and finisher. It takes up to forty hours to bring a single ring to life.</p>
+        <div class="stats">
+          <div><strong>40</strong><span>hours per ring</span></div>
+          <div><strong>100%</strong><span>recycled gold</span></div>
+          <div><strong>1987</strong><span>founded in Paris</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TESTIMONIALS -->
+    <section class="section quotes" id="journal">
+      <div class="section__head">
+        <p class="eyebrow">Kind words</p>
+        <h2>From our <em>clients</em></h2>
+      </div>
+      <div class="quotes__grid">
+        <blockquote><p>“The ring arrived in the most beautiful box. It's even more delicate in person, and the light it catches is unreal.”</p><cite>— Elena M., Lisbon</cite></blockquote>
+        <blockquote><p>“They engraved our wedding date inside the band at no cost. Exceptional service from start to finish.”</p><cite>— Priya &amp; Sam, Toronto</cite></blockquote>
+        <blockquote><p>“I wear the Celeste pendant every single day. Two years later it still looks brand new.”</p><cite>— Margaux L., Lyon</cite></blockquote>
+      </div>
+    </section>
+
+    <!-- NEWSLETTER -->
+    <section class="newsletter">
+      <h2>Join the <em>Maison</em></h2>
+      <p>First access to new collections, private sales and atelier stories.</p>
+      <form id="newsForm" class="newsletter__form">
+        <input type="email" required placeholder="Your email address" aria-label="Email address" />
+        <button class="btn btn--gold" type="submit">Subscribe</button>
+      </form>
+      <p class="newsletter__ok" id="newsOk" hidden>Merci — you're on the list. ✦</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer__brand">
+      <a href="#top" class="nav__logo">Maison <em>Aurelle</em></a>
+      <p>Fine jewelry, hand-finished in Paris since 1987.</p>
+    </div>
+    <div><h4>Shop</h4><a href="#shop">Rings</a><a href="#shop">Necklaces</a><a href="#shop">Earrings</a><a href="#shop">Bracelets</a></div>
+    <div><h4>Client care</h4><a href="#">Shipping</a><a href="#">Returns</a><a href="#">Ring sizing</a><a href="#">Lifetime care</a></div>
+    <div><h4>Visit</h4><p>12 Rue de la Paix<br />75002 Paris<br />Tue–Sat · 10–19h</p></div>
+    <p class="footer__legal">© 2026 Maison Aurelle. A demonstration storefront.</p>
+  </footer>
+
+  <!-- QUICK VIEW MODAL -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+      <button class="modal__close" data-close aria-label="Close">×</button>
+      <div class="modal__art" id="mArt"></div>
+      <div class="modal__info">
+        <p class="eyebrow" id="mCat"></p>
+        <h3 id="mTitle"></h3>
+        <p class="modal__price" id="mPrice"></p>
+        <p class="modal__desc" id="mDesc"></p>
+        <div class="modal__opt">
+          <span>Metal</span>
+          <div class="swatches" id="mMetals"></div>
+        </div>
+        <div class="modal__opt" id="mSizeWrap">
+          <span>Size</span>
+          <div class="sizes" id="mSizes"></div>
+        </div>
+        <div class="modal__buy">
+          <button class="btn btn--dark" id="mAdd">Add to bag</button>
+          <button class="icon-btn icon-btn--ring" id="mWish" aria-label="Add to wishlist">
+            <svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.8 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.3 0 5.5 3.1 4.3 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>
+          </button>
+        </div>
+        <ul class="modal__perks"><li>Free insured shipping</li><li>Complimentary engraving</li><li>Lifetime cleaning &amp; care</li></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- CART DRAWER -->
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer__backdrop" data-close-drawer></div>
+    <div class="drawer__panel">
+      <div class="drawer__head">
+        <h3 id="drawerTitle">Your bag</h3>
+        <button class="modal__close" data-close-drawer aria-label="Close">×</button>
+      </div>
+      <div class="drawer__body" id="drawerBody"></div>
+      <div class="drawer__foot" id="drawerFoot">
+        <div class="drawer__total"><span>Subtotal</span><strong id="subtotal">$0</strong></div>
+        <p class="drawer__note">Shipping &amp; engraving complimentary.</p>
+        <button class="btn btn--dark btn--full" id="checkoutBtn">Checkout</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="products.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
