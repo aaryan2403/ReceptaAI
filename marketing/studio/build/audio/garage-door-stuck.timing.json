@@ -1,0 +1,13 @@
+{
+ "id": "garage-door-stuck",
+ "duration": 35.857958,
+ "method": "llm-snap:gemini-3.5-flash",
+ "starts": [
+  0,
+  5.851,
+  13.926,
+  16.772,
+  23.398,
+  31.335
+ ]
+}

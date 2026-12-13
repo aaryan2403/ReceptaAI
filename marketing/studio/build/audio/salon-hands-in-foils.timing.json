@@ -1,0 +1,13 @@
+{
+ "id": "salon-hands-in-foils",
+ "duration": 28.215083,
+ "method": "llm-snap:gemini-3.5-flash",
+ "starts": [
+  0,
+  3.44,
+  9.6,
+  11.904,
+  16.72,
+  22.84
+ ]
+}

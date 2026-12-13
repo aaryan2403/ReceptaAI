@@ -45,7 +45,7 @@ node marketing/studio/ads.mjs
 **Free-tier limits (Gemini, key injected by the environment):** TTS is about **10 requests/day per model**. `tts.mjs`
 uses 1 request per video and rotates models (2.5-flash-tts → 3.1-flash-tts → 3.8-flash-tts → 3.8-flash-lite-tts →
 2.5-pro-tts), so roughly 30–40 videos/day are possible. Alignment uses a text model (3.5-flash, falling back to
-flash-lite) plus snapping to real pauses; on a test file with known line times it matched every line exactly. When every model reports its
+flash-lite) plus snapping to real pauses. Final audio + timing per scenario are committed in `studio/build/audio/`, so re-renders need no TTS quota; on a test file with known line times it matched every line exactly. When every model reports its
 daily limit, wait for the reset (midnight Pacific). Node needs `NODE_USE_ENV_PROXY=1` (set by `produce.sh`).
 
 ## Content rules (non-negotiable)

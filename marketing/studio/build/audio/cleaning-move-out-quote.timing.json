@@ -1,0 +1,13 @@
+{
+ "id": "cleaning-move-out-quote",
+ "duration": 43.070458,
+ "method": "llm-snap:gemini-3.5-flash-lite",
+ "starts": [
+  0,
+  5.866,
+  14.268,
+  20.433,
+  27.586,
+  38.229
+ ]
+}

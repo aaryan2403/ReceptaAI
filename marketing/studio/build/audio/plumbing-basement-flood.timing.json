@@ -1,0 +1,13 @@
+{
+ "id": "plumbing-basement-flood",
+ "duration": 28.012292,
+ "method": "llm-snap:gemini-3.5-flash",
+ "starts": [
+  0,
+  5.011,
+  14.77,
+  17.725,
+  20.367,
+  24.466
+ ]
+}

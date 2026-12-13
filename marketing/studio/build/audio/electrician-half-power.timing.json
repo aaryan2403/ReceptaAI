@@ -1,0 +1,13 @@
+{
+ "id": "electrician-half-power",
+ "duration": 25.9585,
+ "method": "llm-snap:gemini-3.5-flash",
+ "starts": [
+  0,
+  3.81,
+  10.032,
+  13.938,
+  18.932,
+  22.297
+ ]
+}

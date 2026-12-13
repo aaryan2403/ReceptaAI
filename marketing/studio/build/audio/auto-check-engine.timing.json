@@ -1,0 +1,13 @@
+{
+ "id": "auto-check-engine",
+ "duration": 26.301375,
+ "method": "llm-snap:gemini-3.5-flash-lite",
+ "starts": [
+  0,
+  4.827,
+  9.771,
+  15.059,
+  18.481,
+  21.082
+ ]
+}

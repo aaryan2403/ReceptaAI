@@ -1,0 +1,13 @@
+{
+ "id": "restaurant-friday-rush",
+ "duration": 36.350125,
+ "method": "llm-snap:gemini-3.5-flash-lite",
+ "starts": [
+  0,
+  4.953,
+  15.07,
+  19.588,
+  26.195,
+  32.311
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "id": "contractor-quote-dinner",
+ "duration": 28.248583,
+ "method": "llm-snap:gemini-3.5-flash",
+ "starts": [
+  0,
+  3.619,
+  9.895,
+  14.738,
+  18.108,
+  23.785
+ ]
+}

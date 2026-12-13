@@ -1,0 +1,13 @@
+{
+ "id": "dental-new-patient",
+ "duration": 27.353917,
+ "method": "llm-snap:gemini-3.5-flash-lite",
+ "starts": [
+  0,
+  4.504,
+  11.12,
+  14.874,
+  17.468,
+  22.09
+ ]
+}

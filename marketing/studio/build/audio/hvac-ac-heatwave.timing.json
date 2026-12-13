@@ -1,0 +1,13 @@
+{
+ "id": "hvac-ac-heatwave",
+ "duration": 31.441833,
+ "method": "llm-snap:gemini-3-flash-preview",
+ "starts": [
+  0,
+  3.945,
+  9.5,
+  14.486,
+  20.565,
+  26
+ ]
+}

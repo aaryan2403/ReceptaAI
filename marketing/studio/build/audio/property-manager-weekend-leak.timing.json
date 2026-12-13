@@ -1,0 +1,13 @@
+{
+ "id": "property-manager-weekend-leak",
+ "duration": 28.637583,
+ "method": "llm-snap:gemini-3.5-flash",
+ "starts": [
+  0,
+  5.183,
+  11.256,
+  15.067,
+  19.642,
+  24.28
+ ]
+}

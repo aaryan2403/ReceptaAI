@@ -1,0 +1,13 @@
+{
+ "id": "roofing-after-storm",
+ "duration": 25.43825,
+ "method": "llm-snap:gemini-3.5-flash",
+ "starts": [
+  0,
+  4.343,
+  9.504,
+  13.311,
+  16.071,
+  21.379
+ ]
+}

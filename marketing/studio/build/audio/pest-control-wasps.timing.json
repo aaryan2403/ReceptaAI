@@ -1,0 +1,13 @@
+{
+ "id": "pest-control-wasps",
+ "duration": 34.695083,
+ "method": "llm-snap:gemini-3.5-flash",
+ "starts": [
+  0,
+  5.147,
+  10.826,
+  14.557,
+  21.761,
+  29.372
+ ]
+}

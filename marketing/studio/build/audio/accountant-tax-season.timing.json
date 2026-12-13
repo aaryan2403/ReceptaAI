@@ -1,0 +1,13 @@
+{
+ "id": "accountant-tax-season",
+ "duration": 34.190833,
+ "method": "llm-snap:gemini-3.5-flash-lite",
+ "starts": [
+  0,
+  6.559,
+  14.644,
+  19.462,
+  23.536,
+  29.802
+ ]
+}
