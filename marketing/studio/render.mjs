@@ -11,6 +11,7 @@ const args = process.argv.slice(2)
 const file = args[0]
 const fps = +(args[args.indexOf('--fps') + 1] || 30) || 30
 const previewAt = args.includes('--preview') ? +args[args.indexOf('--preview') + 1] : null
+const SHORT = args.includes('--short')
 const S = JSON.parse(readFileSync(file, 'utf8'))
 const timing = JSON.parse(readFileSync(join(here, 'build', 'audio', `${S.id}.timing.json`), 'utf8'))
 const SPEED = S.speed || 1.07
@@ -19,17 +20,21 @@ const SPEED = S.speed || 1.07
 const T = {}
 T.hook = [0, 3.4]
 T.ringFor = 2.6
-T.missed = [3.4, 8.2]
-T.dialogStart = T.missed[1] + 1.3
-T.dialogDur = timing.duration / SPEED
-T.starts = timing.starts.map(s => s / SPEED)
-T.answer = [T.missed[1], T.dialogStart + T.dialogDur + 0.7]
+T.missed = SHORT ? [-10, -9] : [3.4, 8.2]
+// --short: skip the missed-call scene and keep only the first two lines of the call (~20 s total).
+const keep = SHORT ? Math.min(2, timing.starts.length) : timing.starts.length
+const rawDur = SHORT && keep < timing.starts.length ? timing.starts[keep] - 0.1 : timing.duration
+if (SHORT) S.dialog = S.dialog.slice(0, keep)
+T.dialogStart = (SHORT ? T.hook[1] : T.missed[1]) + 1.3
+T.dialogDur = rawDur / SPEED
+T.starts = timing.starts.slice(0, keep).map(s => s / SPEED)
+T.answer = [SHORT ? T.hook[1] : T.missed[1], T.dialogStart + T.dialogDur + 0.7]
 T.summary = [T.answer[1], T.answer[1] + 4.2]
 T.cta = [T.summary[1], T.summary[1] + 4.8]
 const total = T.cta[1]
 
 const outDir = join(here, '..', 'assets', 'video'); mkdirSync(outDir, { recursive: true })
-const out = join(outDir, `${S.id}.mp4`)
+const out = join(outDir, `${S.id}${SHORT ? '-short' : ''}.mp4`)
 
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 })
@@ -47,9 +52,9 @@ if (previewAt != null) {
 const wav = join(here, 'build', 'audio', `${S.id}.wav`)
 const ring = (start, dur) => `aevalsrc='0.12*(sin(2*PI*440*t)+sin(2*PI*480*t))*lt(mod(t\\,2)\\,1.2)':s=48000:d=${dur},adelay=${Math.round(start * 1000)}|${Math.round(start * 1000)}`
 const filter = [
-  `${ring(T.missed[0] + 0.1, T.ringFor)}[r1]`,
+  SHORT ? `anullsrc=r=48000:cl=mono,atrim=0:0.1[r1]` : `${ring(T.missed[0] + 0.1, T.ringFor)}[r1]`,
   `${ring(T.answer[0] + 0.15, 1.0)}[r2]`,
-  `[1:a]aresample=48000,atempo=${SPEED},adelay=${Math.round(T.dialogStart * 1000)}|${Math.round(T.dialogStart * 1000)},volume=1.6[d]`,
+  `[1:a]atrim=0:${rawDur.toFixed(3)},afade=t=out:st=${Math.max(0, rawDur - 0.25).toFixed(3)}:d=0.25,aresample=48000,atempo=${SPEED},adelay=${Math.round(T.dialogStart * 1000)}|${Math.round(T.dialogStart * 1000)},volume=1.6[d]`,
   `[r1][r2][d]amix=inputs=3:normalize=0,apad,atrim=0:${total.toFixed(3)},alimiter=limit=0.95[a]`,
 ].join(';')
 
